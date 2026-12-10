@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<style>
+  body { font: 13px system-ui, sans-serif; width: 300px; margin: 12px; color: #1b1b1b; }
+  h1 { font-size: 15px; margin: 0 0 10px; }
+  .st { padding: 8px; border-radius: 6px; background: #f3f3f3; margin-bottom: 10px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: #c33; }
+  .on .dot { background: #2a8a3a; }
+  label { display: block; margin: 8px 0 2px; font-weight: 600; }
+  input { width: 100%; box-sizing: border-box; padding: 5px; font: inherit; }
+  button { margin-top: 10px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  .hint { color: #666; font-size: 12px; margin-top: 8px; }
+  code { background: #eee; padding: 0 3px; }
+</style>
+</head>
+<body>
+<h1>Outlook Web MCP</h1>
+<div id="st" class="st"><span class="dot"></span><span id="msg">…</span></div>
+<label for="port">Porta</label>
+<input id="port" type="number" min="1024" max="65535">
+<label for="token">Token de pareamento</label>
+<input id="token" type="password" autocomplete="off" placeholder="cole o token aqui">
+<button id="save">Salvar e conectar</button>
+<p class="hint">O token sai de <code>npm run pair</code> na pasta <code>server</code>. Mantenha uma aba do Outlook Web aberta.</p>
+<script src="popup.js"></script>
+</body>
+</html>

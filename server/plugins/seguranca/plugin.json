@@ -1,0 +1,15 @@
+{
+  "nome": "seguranca",
+  "ordem": 20,
+  "descricao": "Avisa e-mails suspeitos de golpe ou com anexo perigoso, com a nota de risco e os motivos.",
+  "compat": { "ligado": "threats", "parametros": { "nota_minima": "threat_min" } },
+  "parametros": { "nota_minima": 50 },
+  "regras": [
+    {
+      "id": "suspeito",
+      "gatilho": { "tipo": "email" },
+      "condicao": { "fato": "risco.nota", "minimo": { "param": "nota_minima" } },
+      "resultado": { "acao": "avisar", "etiqueta": "suspeito", "linhas": ["{risco.resumo}"], "anexar": { "risco": "risco.dados" } }
+    }
+  ]
+}

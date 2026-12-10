@@ -1,0 +1,97 @@
+OUTLOOK WEB MCP - INSTALAÇÃO (Windows 11)
+==========================================
+
+O que é: deixa o Claude Code ou o Codex (OpenAI) ler, organizar, analisar e enviar os seus e-mails do Microsoft 365
+(a sua caixa e os grupos de que você participa), pelo Outlook na Web com o seu próprio login. Não precisa de aplicativo
+no Azure nem de liberação do administrador, e a senha só é digitada na tela de login da Microsoft.
+
+Precisa de: Windows 11, Microsoft Edge (ou Chrome), conta Microsoft 365 com Outlook na Web, internet e o
+Claude Code e/ou o Codex (se não tiver nenhum dos dois, o instalador oferece instalar o Claude Code).
+NÃO precisa de administrador: tudo fica na sua conta de usuário.
+
+O QUE DÁ PARA FAZER
+-------------------
+Peça em português ao agente, por exemplo:
+  - "o que chegou hoje no grupo financeiro?"                      buscar, ler, organizar (com desfazer)
+  - "envie um e-mail para o fornecedor com este anexo"            novo, resposta ou encaminhamento; sai só com o seu OK
+  - "prepare uma resposta como o grupo" / "mude o rascunho"       rascunhos com assinatura; só envia com o seu OK
+  - "troque o telefone na minha assinatura"                       ajusta, mostra se o Outlook está diferente,
+                                                                  exporta para colar lá e desfaz
+  - "faça backup da minha caixa e dos grupos, todo dia ao meio-dia"   cópia em .eml no seu disco, que dá para restaurar
+  - "me avise quando a fatura do mês não chegar"                  avisos com passos para o agente seguir
+  - "leia os anexos", "faça um PDF desta conversa"                documentos, inclusive PDF escaneado e zip
+  - "monte o relatório de pendências desde o dia 1º"             PDF com cada pendência e a troca de e-mails dela
+  - "atualize o relatório de pendências"                          mostra o que mudou e quem já respondeu
+  - "há contas a pagar?", "este e-mail é golpe?"                  análises e relatórios
+  - "marque uma reunião", "responda o convite"                    agenda
+  - "a caixa está cheia, o que dá para apagar?"                   mede, propõe, copia (se você quiser) e só apaga com o seu OK;
+                                                                  também pelo comando /limpar-caixa
+  - "rode o autoteste"                                            confere se tudo ainda funciona no Outlook Web
+  - "todo dia útil às 18h, me mande por e-mail o que pede atenção"   rotina agendada (Windows + Claude Code); /rotinas muda horário,
+                                                                  destinatários e parâmetros; veja docs/routines.md
+Avisos e backup agendado só rodam com o agente aberto. As rotinas agendadas rodam sozinhas (o computador precisa estar ligado).
+
+INSTALAR
+--------
+1. Extraia o .zip em qualquer lugar (ex. Downloads).
+2. Dê dois cliques em  Instalar.cmd
+   O instalador:
+     - copia tudo para  C:\Users\<você>\outlook-web-mcp
+     - confere e instala o que faltar (na sua conta):
+         Node.js 20+ ........ portátil, baixado de nodejs.org (SHA-256 conferido)
+         pdftotext .......... Poppler portátil (ler PDF de boletos e notas)
+         uv + Python 3.12 ... opcional: planilhas Excel
+         MarkItDown ......... opcional: Word, Excel, PowerPoint, .msg
+         Claude Code ........ só se não houver nenhum agente instalado (instalador oficial)
+     - registra o MCP "outlook-web" em TODOS os agentes que encontrar: Claude Code e/ou Codex
+     - gera o token de pareamento (fica em C:\Users\<você>\.outlook-web-mcp\config.json)
+3. Quando abrir a janela do Outlook, entre com a sua conta (responda "Sim" a "Continuar conectado?").
+   Ela fecha sozinha. Dali em diante o MCP usa um Edge oculto, com um perfil só dele: não há aba para deixar aberta.
+4. Abra o seu agente e confira:
+     Claude Code:  comando  claude  ->  digite /mcp  ->  "outlook-web: connected"
+     Codex:        comando  codex   ->  digite /mcp  ->  "outlook-web" com as ferramentas outlook_*
+   Depois peça: "mostre o outlook_status".
+Se o login expirar, a janela volta; ou peça ao agente: "abra o login do outlook".
+
+COM A EXTENSÃO (alternativa)
+----------------------------
+Use se a empresa bloquear o controle do navegador:   Instalar.cmd -Mode extensao
+  - quando abrir a página de extensões: ligue "Modo de desenvolvedor"
+  - "Carregar sem pacote" -> escolha  C:\Users\<você>\outlook-web-mcp\extension
+    (o caminho já fica na área de transferência)
+  - clique no ícone da extensão "Outlook Web MCP", cole o token (Ctrl+V) e "Salvar e conectar"
+  - entre no Outlook na Web (https://outlook.cloud.microsoft) e deixe a aba aberta
+Voltar ao padrão:  Instalar.cmd -Mode navegador
+Depois de trocar de modo, feche os agentes (ou use /mcp em cada um).
+
+ESCOLHER O AGENTE
+-----------------
+Por padrão o MCP é registrado em todos os agentes instalados. Para escolher:
+  Instalar.cmd -Agent claude     só no Claude Code
+  Instalar.cmd -Agent codex      só no Codex
+  Instalar.cmd -Agent all        nos dois
+Instalou o Codex (ou o Claude Code) depois?  Rode  C:\Users\<você>\outlook-web-mcp\Atualizar-ou-reparar.cmd -Agent all
+Os dois podem ficar abertos ao mesmo tempo.
+
+ATUALIZAR, CONFERIR, REMOVER
+----------------------------
+ATUALIZAR: rode o Instalar.cmd do pacote novo e use /mcp no agente. Os dados e o login são mantidos.
+           (No modo extensão, clique também no recarregar da extensão em edge://extensions.)
+CONFERIR:  C:\Users\<você>\outlook-web-mcp\node\node.exe (ou node) ...\server\src\index.js --doctor
+REMOVER:   C:\Users\<você>\outlook-web-mcp\Desinstalar.cmd
+           (tira o registro do Claude Code e do Codex; os dados ficam; -RemoveData apaga)
+
+PROBLEMAS COMUNS
+----------------
+- "precisa entrar na conta": peça ao agente "abra o login do outlook".
+- Modo extensão, "extensão não conectada": o agente precisa estar aberto (o servidor sobe junto); espere até 30 s e
+  confira porta e token no ícone da extensão.
+- Modo extensão, "sem sessão do Outlook": abra o Outlook na Web e clique em qualquer pasta.
+- Codex diz "timed out" em tarefas longas: rode Atualizar-ou-reparar.cmd -Agent codex (ajusta os tempos limite).
+
+Opções do instalador (Instalar.cmd <opção>):
+  -Agent auto|claude|codex|all   em quais agentes registrar (padrão: auto = todos os instalados)
+  -InstallDir D:\pasta           outra pasta de instalação
+  -Mode navegador|extensao       sem extensão (padrão) ou com ela; vazio mantém o que estava
+  -Yes                           não pergunta, instala o que faltar
+  -SkipOptional                  não instala uv/Python/MarkItDown

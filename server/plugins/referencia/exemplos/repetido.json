@@ -1,0 +1,6 @@
+{
+  "gatilho": "email",
+  "memoria": { "43": "ID-ANTIGO" },
+  "fatos": { "email": { "id": "A3", "de": "alguem@orion.example", "assunto": "Pedido 43 de novo", "previa": "" }, "marcas": {} },
+  "espera": "avisa"
+}

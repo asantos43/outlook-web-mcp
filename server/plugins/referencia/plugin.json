@@ -1,0 +1,72 @@
+{
+  "nome": "referencia",
+  "ordem": 90,
+  "ligado": false,
+  "descricao": "Exemplo para copiar ao criar um plugin: um fato novo, um validador e uma regra de cada gatilho. Fica desligado.",
+  "parametros": { "remetente": "@fornecedor.example", "limite": 10000, "assunto": "projeto exemplo", "minutos_antes": 15 },
+  "regras": [
+    {
+      "id": "pedido-importante",
+      "gatilho": { "tipo": "email", "pastas": ["inbox"] },
+      "condicao": { "todos": [
+        { "fato": "email.de", "contem": { "param": "remetente" } },
+        { "algum": [
+          { "fato": "pedido.valor", "minimo": { "param": "limite" } },
+          { "fato": "email.assunto", "regex": "\\burgente\\b" }
+        ] },
+        { "nao": { "fato": "marcas.status", "igual": "ignorar" } }
+      ] },
+      "resultado": { "acao": "avisar", "etiqueta": "pedido", "linhas": ["Pedido {pedido.numero}", "Valor: {pedido.valor|reais}"] }
+    },
+    {
+      "id": "pedido-repetido",
+      "gatilho": { "tipo": "email" },
+      "condicao": { "fato": "pedido.numero", "existe": true },
+      "validador": "pedidoRepetido",
+      "resultado": { "acao": "destacar", "etiqueta": "pedido" }
+    },
+    {
+      "id": "reuniao-do-projeto",
+      "gatilho": { "tipo": "agenda", "momento": "antes", "minutos": { "param": "minutos_antes" } },
+      "condicao": { "fato": "agenda.assunto", "contem": { "param": "assunto" } },
+      "resultado": { "acao": "avisar", "etiqueta": "projeto" }
+    },
+    {
+      "id": "convite-em-cima-da-hora",
+      "gatilho": { "tipo": "agenda", "momento": "convite" },
+      "condicao": { "todos": [
+        { "fato": "agenda.em_min", "maior": 0 },
+        { "fato": "agenda.em_min", "menor": 1440 }
+      ] },
+      "resultado": { "acao": "destacar", "titulo": "Convite para menos de 24 horas", "etiqueta": "urgente" }
+    },
+    {
+      "id": "acompanhar-reuniao",
+      "gatilho": { "tipo": "agenda", "momento": "mudanca", "acompanhar": { "fato": "agenda.assunto", "contem": { "param": "assunto" } } },
+      "condicao": { "algum": [
+        { "fato": "agenda.mudanca", "regex": "remarcado|cancelado|removido" },
+        { "fato": "agenda.recusaram", "existe": true }
+      ] },
+      "resultado": { "acao": "avisar", "etiqueta": "projeto" }
+    },
+    {
+      "id": "rotina-da-manha",
+      "gatilho": { "tipo": "horario", "hora": "08:00", "dias": "uteis" },
+      "resultado": { "acao": "avisar", "etiqueta": "rotina", "titulo": "Hora da rotina da manhã" }
+    },
+    {
+      "id": "relatorio-nao-chegou",
+      "gatilho": { "tipo": "ausencia", "ate": "10:00", "dias": "uteis", "esperado": { "todos": [
+        { "fato": "email.de", "contem": { "param": "remetente" } },
+        { "fato": "email.assunto", "contem": "relatório" }
+      ] } },
+      "resultado": { "acao": "destacar", "etiqueta": "atraso", "titulo": "O relatório não chegou" }
+    },
+    {
+      "id": "pedido-sem-resposta",
+      "gatilho": { "tipo": "demora", "horas": 24 },
+      "condicao": { "fato": "email.de", "contem": { "param": "remetente" } },
+      "resultado": { "acao": "avisar", "etiqueta": "pendente", "linhas": ["Pendente há {demora.horas} horas"] }
+    }
+  ]
+}

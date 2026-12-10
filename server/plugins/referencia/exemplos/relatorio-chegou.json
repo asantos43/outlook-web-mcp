@@ -1,0 +1,5 @@
+{
+  "gatilho": "ausencia",
+  "fatos": { "email": { "de": "Vendas <vendas@fornecedor.example>", "assunto": "Relatório diário" } },
+  "espera": "nao_avisa"
+}

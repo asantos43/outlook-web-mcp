@@ -1,0 +1,5 @@
+{
+  "gatilho": "demora",
+  "fatos": { "email": { "de": "Vendas <vendas@fornecedor.example>", "assunto": "Pedido 44" }, "demora": { "horas": 30 } },
+  "espera": "avisa"
+}

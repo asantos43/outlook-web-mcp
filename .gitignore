@@ -1,0 +1,7 @@
+node_modules/
+extension-key.pem
+*.har
+*.eml
+.DS_Store
+Thumbs.db
+dist/

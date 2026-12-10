@@ -1,0 +1,10 @@
+{
+  "gatilho": "email",
+  "fatos": {
+    "email": { "id": "B2", "de": "Cobranca <cobranca@fornecedor.example>", "assunto": "Pagamento confirmado da sua fatura" },
+    "cobranca": { "confirmacao_de_pagamento": true, "no_assunto": true, "no_texto": false },
+    "boleto": {},
+    "marcas": {}
+  },
+  "espera": "nao_avisa"
+}

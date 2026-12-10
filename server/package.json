@@ -1,0 +1,29 @@
+{
+  "name": "outlook-web-mcp",
+  "version": "0.30.0",
+  "description": "MCP server that exposes Outlook on the web (via a companion browser extension) to coding agents",
+  "type": "module",
+  "private": true,
+  "license": "MPL-2.0",
+  "bin": {
+    "outlook-web-mcp": "src/index.js"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "pair": "node src/index.js --pair",
+    "test": "node test/bridge.test.mjs && node test/phase2.test.mjs && node test/phase3.test.mjs && node test/phase4.test.mjs && node test/routines.test.mjs && node test/routine-text.test.mjs && node test/docs.test.mjs && node test/tools5.test.mjs && node test/dedupe.test.mjs && node test/quotes.test.mjs && node test/v6.test.mjs && node test/v7.test.mjs && node test/v8.test.mjs && node test/pdf.test.mjs && node test/v10.test.mjs && node test/v11.test.mjs && node test/calendar.test.mjs && node test/watch.test.mjs && node test/skills.test.mjs && node test/verify.test.mjs && node test/hooks.test.mjs && node test/eras.test.mjs && node test/plugins.test.mjs && node test/extension.test.mjs && node test/backup.test.mjs && node test/browser.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "postal-mime": "4.2.1",
+    "ws": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0",
+    "@modelcontextprotocol/sdk": "1.32.2"
+  }
+}

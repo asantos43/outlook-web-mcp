@@ -1,0 +1,30 @@
+{
+  "nome": "agenda",
+  "ordem": 30,
+  "descricao": "Avisa convite novo sem resposta (com conflitos) e compromisso prestes a começar (com o link).",
+  "compat": { "parametros": { "minutos_antes": "meeting_lead_min", "convites": "invites" } },
+  "parametros": { "minutos_antes": 10, "convites": true },
+  "regras": [
+    {
+      "id": "reuniao-em-breve",
+      "gatilho": { "tipo": "agenda", "momento": "antes", "minutos": { "param": "minutos_antes" } },
+      "condicao": { "nao": { "algum": [
+        { "fato": "agenda.cancelado", "igual": true },
+        { "fato": "agenda.dia_inteiro", "igual": true },
+        { "fato": "agenda.disponibilidade", "igual": "Free" }
+      ] } },
+      "resultado": { "acao": "avisar" }
+    },
+    {
+      "id": "convite-novo",
+      "gatilho": { "tipo": "agenda", "momento": "convite" },
+      "ligada": { "param": "convites" },
+      "condicao": { "todos": [
+        { "fato": "agenda.organizador", "existe": true },
+        { "nao": { "fato": "agenda.sou_organizador", "igual": true } },
+        { "nao": { "fato": "agenda.respondido", "igual": true } }
+      ] },
+      "resultado": { "acao": "avisar" }
+    }
+  ]
+}

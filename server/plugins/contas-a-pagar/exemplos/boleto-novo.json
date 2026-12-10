@@ -1,0 +1,10 @@
+{
+  "gatilho": "email",
+  "fatos": {
+    "email": { "id": "B1", "de": "Cobranca <cobranca@fornecedor.example>", "assunto": "Documento do mês" },
+    "cobranca": { "confirmacao_de_pagamento": false, "no_assunto": false, "no_texto": false },
+    "boleto": { "linha": "00000.00000 0", "valor": 150, "vencimento": "2026-01-20", "encerrado": false, "resumo": "Boleto: R$ 150,00" },
+    "marcas": {}
+  },
+  "espera": "avisa"
+}

@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Outlook Web MCP",
+  "version": "0.30.0",
+  "description": "Bridge between Outlook on the web and a local MCP server, so coding agents can search and read your mail.",
+  "minimum_chrome_version": "116",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAus3tNSvG9yIbapK5z0rehj4QJ5+lfTFVRqvg3/yDkWNHCPbAYlJr21QVlL07qNoD7Shl2s3aehPGG77TzKxM6tliN7sdrxpP8OxzQ5hFvuz23tEEeQl+b6fTE4T+YsR548WRZ+KpAqnvb7MVOgwrzaKjeIWQspP/b4CixkWYrJNEKrBJhIuI86l6b6b8jnN36iSODsOia/g7REgZKFLpbKtjSiW4fXvNsMqwE7w9VTPJlIxLlCeetKR5GG6aXaXeNng3Zi8F8bFypSCi0y5ByjJNoeGbYZsYGO46cZWQNiFnWd2tJDr93J4LAV13CEng5PAZ6D5/cy15Dm3nEmSNbQIDAQAB",
+  "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+  "permissions": ["scripting", "storage", "alarms", "webRequest"],
+  "host_permissions": [
+    "https://outlook.cloud.microsoft/*",
+    "https://outlook.office.com/*",
+    "https://outlook.office365.com/*"
+  ],
+  "background": { "service_worker": "src/background.js" },
+  "action": { "default_title": "Outlook Web MCP", "default_popup": "popup.html",
+    "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png" } },
+  "content_scripts": [
+    {
+      "matches": ["https://outlook.cloud.microsoft/*", "https://outlook.office.com/*", "https://outlook.office365.com/*"],
+      "js": ["src/auth-hook.js"], "run_at": "document_start", "world": "MAIN", "all_frames": false
+    },
+    {
+      "matches": ["https://outlook.cloud.microsoft/*", "https://outlook.office.com/*", "https://outlook.office365.com/*"],
+      "js": ["src/owa-core.js", "src/commands.js", "src/calendar.js"], "run_at": "document_idle", "world": "MAIN", "all_frames": false
+    }
+  ]
+}

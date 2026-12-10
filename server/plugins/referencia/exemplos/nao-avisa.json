@@ -1,0 +1,8 @@
+{
+  "gatilho": "email",
+  "fatos": {
+    "email": { "id": "A2", "de": "Vendas <vendas@fornecedor.example>", "assunto": "Pedido 43", "previa": "Total R$ 90,00" },
+    "marcas": {}
+  },
+  "espera": "nao_avisa"
+}

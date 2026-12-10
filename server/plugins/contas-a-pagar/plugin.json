@@ -1,0 +1,39 @@
+{
+  "nome": "contas-a-pagar",
+  "ordem": 10,
+  "descricao": "Avisa cobranças novas, pelo boleto anexado ou pelo texto, com valor e vencimento.",
+  "compat": { "ligado": "bills" },
+  "parametros": { "acima_do_habitual_pct": 30 },
+  "regras": [
+    {
+      "id": "cobranca-nova",
+      "gatilho": { "tipo": "email" },
+      "condicao": { "todos": [
+        { "nao": { "fato": "cobranca.confirmacao_de_pagamento", "igual": true } },
+        { "nao": { "fato": "marcas.status", "regex": "^(pago|paga|ignorar|ignorado|cancelado|quitado)$" } },
+        { "algum": [
+          { "fato": "boleto.linha", "existe": true },
+          { "fato": "cobranca.no_assunto", "igual": true },
+          { "todos": [
+            { "fato": "cobranca.no_texto", "igual": true },
+            { "nao": { "fato": "cobranca.comunicado", "igual": true } }
+          ] }
+        ] },
+        { "nao": { "fato": "boleto.encerrado", "igual": true } }
+      ] },
+      "resultado": { "acao": "avisar", "etiqueta": "cobrança", "linhas": ["{boleto.resumo}"], "anexar": { "boletos": "boleto.lista" } }
+    },
+    {
+      "id": "valor-fora-do-padrao",
+      "gatilho": { "tipo": "email" },
+      "condicao": { "todos": [
+        { "nao": { "fato": "cobranca.confirmacao_de_pagamento", "igual": true } },
+        { "nao": { "fato": "marcas.status", "regex": "^(pago|paga|ignorar|ignorado|cancelado|quitado)$" } },
+        { "fato": "boleto.valor", "maior": 0 },
+        { "nao": { "fato": "boleto.encerrado", "igual": true } }
+      ] },
+      "validador": "valorForaDoPadrao",
+      "resultado": { "acao": "destacar", "etiqueta": "cobrança" }
+    }
+  ]
+}

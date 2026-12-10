@@ -1,0 +1,5 @@
+{
+  "gatilho": "agenda:mudanca",
+  "fatos": { "agenda": { "assunto": "Projeto exemplo: revisão", "mudanca": "remarcado" } },
+  "espera": "avisa"
+}
