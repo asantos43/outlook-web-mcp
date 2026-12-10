@@ -159,7 +159,7 @@ await t('cobrança sem a palavra "boleto" no assunto: honorários, e boleto no a
   const { boletosOfMessage } = await import('../src/analyze.js');
   const { buildMime } = await import('../src/compose.js');
   const mime = buildMime({ to: [{ address: 'eu@orion.com' }], subject: 'Documentos do mês', text: 'seguem os arquivos',
-    attachments: [{ type: 'text/plain', filename: 'cobranca.txt', body: Buffer.from('Linha digitável: 23791.23405 90000.987652 43000.432104 9 16320000001360') }] }).toString('base64');
+    attachments: [{ type: 'text/plain', filename: 'cobranca.txt', body: Buffer.from('Linha digitável: 23791.23405 90000.987652 43000.432104 7 16890000005740') }] }).toString('base64');
   const asked = [];
   const b2 = { async request(cmd, p) {
     if (cmd === 'status') return { account: 'eu@orion.com' };
@@ -177,8 +177,8 @@ await t('cobrança sem a palavra "boleto" no assunto: honorários, e boleto no a
   const novos = W.readEvents().slice(before);
   assert.deepEqual(novos.map((e) => e.subject), ['Documentos do mês']);
   assert.deepEqual(novos[0].tags, ['cobrança']);
-  assert.equal(novos[0].boletos[0].valor, 13.6);
-  assert.match(W.describeEvent(novos[0]), /Boleto: R\$\s13,60, vence \d{2}\/\d{2}\/\d{4}/);
+  assert.equal(novos[0].boletos[0].valor, 57.4);
+  assert.match(W.describeEvent(novos[0]), /Boleto: R\$\s57,40, vence \d{2}\/\d{2}\/\d{4}/);
   assert.deepEqual(asked, ['ANEXO'], 'confirmação de pagamento não é aberta');
 });
 

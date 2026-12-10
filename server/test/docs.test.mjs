@@ -9,7 +9,7 @@ process.env.OUTLOOK_WEB_MCP_HOME = home;
 const fake = join(home, 'fake-markitdown.mjs');
 writeFileSync(fake, `
 const f = process.argv[2].toLowerCase();
-if (f.endsWith('.xlsx')) process.stdout.write('## Boletos\\n| Vencimento | Valor | Beneficiário |\\n| --- | --- | --- |\\n| 2026-12-10 | 10,00 | Zeta |\\n| 2026-12-21 | 13,60 | Kappa \\\\| Ações |\\n\\n## Resumo\\n| Total |\\n| --- |\\n| 23,60 |\\n');
+if (f.endsWith('.xlsx')) process.stdout.write('## Boletos\\n| Vencimento | Valor | Beneficiário |\\n| --- | --- | --- |\\n| 2026-12-10 | 10,00 | Zeta |\\n| 2027-01-12 | 57,40 | Kappa \\\\| Ações |\\n\\n## Resumo\\n| Total |\\n| --- |\\n| 23,60 |\\n');
 else if (f.endsWith('.pptx')) process.stdout.write('<!-- Slide number: 1 -->\\n# Resultados de Novembro\\ntexto 1\\n\\n<!-- Slide number: 2 -->\\n# Próximos passos\\nrevisão da cotação\\n');
 else process.stdout.write('# Contrato de Prestação\\nIntrodução.\\n\\n## Cláusula 1 – Objeto\\nO objeto é a gestão.\\n\\n## Cláusula 2 – Preço\\nValor mensal de R$ 1.000,00.\\n');
 `);

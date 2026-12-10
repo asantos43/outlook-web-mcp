@@ -52,7 +52,7 @@ const A = await import('../src/analyze.js');
 {
   // conta do beneficiário (códigos de barras no layout real: Santander da Nimbus, Bradesco e arrecadação; dados fictícios)
   assert.equal(Reg.beneficiaryKey('03393164100001000009012345000000000749000101'), '033:0123450');
-  assert.equal(Reg.beneficiaryKey('23799163200000013601234090000987654300043210'), '237:1234-0004321');
+  assert.equal(Reg.beneficiaryKey('23797168900000057401234090000987654300043210'), '237:1234-0004321');
   assert.equal(Reg.beneficiaryKey('84690000001000005040999999999990123456789000'), 'arrec:4:0504');
   const mk = (linha, cb, valor) => ({ _fornecedor: 'Nimbus', linha_digitavel: linha, codigo_barras: cb, valor, vencimento: '2026-11-25', remetente: 'x <a@corp.com>', email_id: 'e' });
   Reg.learnSuppliers([mk('1', '03393164100001000009012345000000000749000101', 1000), mk('2', '03398164100001650209012345000000000748880101', 1650.2),
@@ -63,7 +63,7 @@ const A = await import('../src/analyze.js');
   assert.deepEqual(al.map((x) => x.tipo), ['conta_beneficiario_mudou', 'valor_fora_do_padrao']);
   assert.match(al[0].texto, /033:0123450 → 033:0111110/);
   assert.deepEqual(Reg.checkSuppliers([mk('2', '03398164100001650209012345000000000748880101', 1650.2)]), []);   // já visto
-  assert.equal(Reg.markKey('23791.23405 90000.987652 43000.432104 9 16320000001360'), 'boleto:23791234059000098765243000432104916320000001360');
+  assert.equal(Reg.markKey('23791.23405 90000.987652 43000.432104 7 16890000005740'), 'boleto:23791234059000098765243000432104716890000005740');
   ok('fornecedores: conta do beneficiário por banco, alerta de troca de conta e de valor fora do padrão');
 }
 {

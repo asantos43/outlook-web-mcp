@@ -76,12 +76,12 @@ await t('anexos: HTML que só leva ao arquivo no Salesforce do próprio remetent
 });
 
 await t('boletos: dígitos de URL e extratos não viram boleto; linha digitável de verdade continua', () => {
-  const url = 'https://boletimexemplo.com.br/c/1794910659' + '0'.repeat(10) + '23791234059000098765243000432104916320000001360 texto';
+  const url = 'https://boletimexemplo.com.br/c/5555000011' + '0'.repeat(10) + '23791234059000098765243000432104716890000005740 texto';
   assert.equal(findBoletos(url).length, 0);
-  const real = 'Linha digitável: 23791.23405 90000.987652 43000.432104 9 16320000001360';
+  const real = 'Linha digitável: 23791.23405 90000.987652 43000.432104 7 16890000005740';
   const b = findBoletos(real);
   assert.equal(b.length, 1);
-  assert.equal(b[0].valor, 13.6);
+  assert.equal(b[0].valor, 57.4);
 });
 
 await t('headerRisk: "Microsoft on behalf of <sua empresa>" autenticado não conta como imitação; outro remetente com o nome conta', () => {

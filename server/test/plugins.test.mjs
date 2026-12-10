@@ -178,12 +178,12 @@ await t('conta já marcada como paga não avisa de novo (plugin de contas a paga
   reset();
   writeFileSync(join(process.env.OUTLOOK_WEB_MCP_HOME, 'watch-state.json'), JSON.stringify({ since: { '': iso(T0) } }));
   const { setMarks, markKey } = await import('../src/registry.js');
-  const linha = '23791.23405 90000.987652 43000.432104 9 16320000001360';
+  const linha = '23791.23405 90000.987652 43000.432104 7 16890000005740';
   setMarks([markKey(linha)], { status: 'pago' });
   const [contas] = await E.loadPlugins([E.BUILTIN_DIR]);
   const items = [msg(1, { subject: 'Sua fatura Zeta', has_attachments: true }), msg(2, { subject: 'Sua fatura Alfa', has_attachments: true })];
   await W.createWatcher({ bridge: bridgeFor(items), plugins: [contas], nowFn: () => T0 + 60000,
-    services: { comunicado: async () => false, boletos: async (_b, { id }) => [{ valor: 13.6, vencimento: '2026-11-16', linha: id === 'M1' ? linha : '00000.00000 0' }] } }).tick();
+    services: { comunicado: async () => false, boletos: async (_b, { id }) => [{ valor: 57.4, vencimento: '2026-11-16', linha: id === 'M1' ? linha : '00000.00000 0' }] } }).tick();
   assert.deepEqual(W.readEvents().map((e) => e.subject), ['Sua fatura Alfa']);
 });
 

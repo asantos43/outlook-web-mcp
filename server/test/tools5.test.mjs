@@ -22,11 +22,11 @@ import { buildMime } from '../src/compose.js';
   a.equal(findBoletos(guia('7')).length, 1, 'linha escrita por inteiro vale mesmo sem valor');
 }
 
-// boleto bancário válido (Bradesco, 21/12/2026, R$ 13,60)
+// boleto bancário válido (Bradesco, 12/01/2027, R$ 57,40)
 const mod10 = (s) => { let sum = 0, w = 2; for (let i = s.length - 1; i >= 0; i--) { const p = +s[i] * w; sum += p > 9 ? Math.floor(p / 10) + (p % 10) : p; w = w === 2 ? 1 : 2; } return (10 - (sum % 10)) % 10; };
 const mod11 = (s) => { let sum = 0, w = 2; for (let i = s.length - 1; i >= 0; i--) { sum += +s[i] * w; w = w === 9 ? 2 : w + 1; } const d = 11 - (sum % 11); return d === 0 || d === 10 || d === 11 ? 1 : d; };
-const fator = String((Date.UTC(2026, 11, 21) - Date.UTC(2025, 1, 22)) / 86400000 + 1000);
-const free = '1234567890123456789012345', valor = '0000001360';
+const fator = String((Date.UTC(2027, 0, 12) - Date.UTC(2025, 1, 22)) / 86400000 + 1000);
+const free = '1234567890123456789012345', valor = '0000005740';
 const k = mod11('2379' + fator + valor + free);
 const f1 = '2379' + free.slice(0, 5), f2 = free.slice(5, 15), f3 = free.slice(15, 25);
 const LINHA = `${f1.slice(0, 5)}.${f1.slice(5)}${mod10(f1)} ${f2.slice(0, 5)}.${f2.slice(5)}${mod10(f2)} ${f3.slice(0, 5)}.${f3.slice(5)}${mod10(f3)} ${k} ${fator}${valor}`;
@@ -70,7 +70,7 @@ console.log(`strip_quotes: ${BODY.length} → ${r.body.length} caracteres ✓`);
 // save_attachments → resumo; read_attachment → seção / busca
 r = await call('outlook_save_attachments', { message_id: 'M1' });
 const [html, docx] = r.saved;
-assert.equal(html.boletos.length, 1); assert.equal(html.boletos[0].valor, 13.6); assert.equal(html.boletos[0].vencimento, '2026-12-21');
+assert.equal(html.boletos.length, 1); assert.equal(html.boletos[0].valor, 57.4); assert.equal(html.boletos[0].vencimento, '2027-01-12');
 assert.equal(docx.kind, 'office'); assert.equal(docx.sections, 3); assert(docx.outline.some((x) => /Preço/.test(x)));
 r = await call('outlook_read_attachment', { path: docx.path, section: 'Preço' }); assert.match(r.text, /5\.000,00/); assert.doesNotMatch(r.text, /12 meses/);
 r = await call('outlook_read_attachment', { path: docx.path, query: 'prazo' }); assert.equal(r.total_hits, 1);
@@ -81,14 +81,14 @@ console.log('anexos: boleto lido, docx resumido em seções, leitura por seção
 r = await call('outlook_package', {}); assert.match(r.err, /não empacoto a caixa inteira/);
 // por filtro
 r = await call('outlook_package', { since: '2026-11-01', name: 'cobrancas nov' });
-assert.equal(r.emails, 3); assert.equal(r.attachments, 6); assert.equal(r.boletos.n, 1); assert.equal(r.boletos.total, 13.6);   // mesmo boleto nos 3 → 1
+assert.equal(r.emails, 3); assert.equal(r.attachments, 6); assert.equal(r.boletos.n, 1); assert.equal(r.boletos.total, 57.4);   // mesmo boleto nos 3 → 1
 assert(existsSync(r.zip.path)); assert.equal(r.xlsx, 'indice.xlsx');
 const files = readdirSync(r.folder);
 for (const f of ['emails', 'anexos', 'indice.xlsx', 'indice_emails.csv', 'indice_anexos.csv', 'boletos.csv', 'manifest.json', 'LEIA-ME.txt']) assert(files.includes(f), f);
 assert.equal(readdirSync(join(r.folder, 'emails')).length, 3);
 const man = JSON.parse(readFileSync(join(r.folder, 'manifest.json'), 'utf8'));
 assert.equal(man.files.length, 6); assert.match(man.files[0].sha256, /^[0-9a-f]{64}$/);
-const csv = readFileSync(join(r.folder, 'boletos.csv'), 'utf8'); assert(csv.startsWith('﻿Vencimento;Valor')); assert.match(csv, /13,6/);
+const csv = readFileSync(join(r.folder, 'boletos.csv'), 'utf8'); assert(csv.startsWith('﻿Vencimento;Valor')); assert.match(csv, /57,4/);
 console.log(`pacote: 3 e-mails, 6 anexos, 1 boleto (deduplicado), xlsx + csv + manifesto, zip ${r.zip.bytes} bytes ✓`);
 // por ids, sem anexos
 r = await call('outlook_package', { ids: ['M2'], include_attachments: false, zip: false });
