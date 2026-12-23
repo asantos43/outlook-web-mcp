@@ -1,6 +1,6 @@
 {
   "name": "outlook-web-mcp",
-  "version": "0.31.0",
+  "version": "0.31.1",
   "description": "MCP server that exposes Outlook on the web (via a companion browser extension) to coding agents",
   "type": "module",
   "private": true,
