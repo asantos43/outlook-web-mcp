@@ -2,7 +2,7 @@
 
 Newest first. "Validated live" means tested against the real Outlook on the web, not only the simulated test suite.
 
-## Unreleased: several Microsoft accounts (work and personal), no main account
+## 0.31.0 (2026-12-23): several Microsoft accounts (work and personal), no main account
 * Accounts are registered in `config.json` (`contas`) or with the new `outlook_accounts` tool (preview + your OK); each has its own browser
   profile and its own state folder (`accounts/<id>/`). Every tool that talks to a mailbox takes `account`; with two or more
   accounts it is required (or implied by the email's `#n` handle, or by `OUTLOOK_WEB_MCP_ACCOUNT` for a pinned session). Nothing is

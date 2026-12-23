@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Outlook Web MCP",
-  "version": "0.30.0",
+  "version": "0.31.0",
   "description": "Bridge between Outlook on the web and a local MCP server, so coding agents can search and read your mail.",
   "minimum_chrome_version": "116",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAus3tNSvG9yIbapK5z0rehj4QJ5+lfTFVRqvg3/yDkWNHCPbAYlJr21QVlL07qNoD7Shl2s3aehPGG77TzKxM6tliN7sdrxpP8OxzQ5hFvuz23tEEeQl+b6fTE4T+YsR548WRZ+KpAqnvb7MVOgwrzaKjeIWQspP/b4CixkWYrJNEKrBJhIuI86l6b6b8jnN36iSODsOia/g7REgZKFLpbKtjSiW4fXvNsMqwE7w9VTPJlIxLlCeetKR5GG6aXaXeNng3Zi8F8bFypSCi0y5ByjJNoeGbYZsYGO46cZWQNiFnWd2tJDr93J4LAV13CEng5PAZ6D5/cy15Dm3nEmSNbQIDAQAB",
