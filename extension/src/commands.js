@@ -402,7 +402,7 @@
   // A ChangeKey garante que vai exatamente a versão conferida na prévia. Sem nova tentativa automática.
   async function sendItem(p) {
     // Campos copiados do envio do próprio OWA (capturado): ComposeOperation, OutboundCharset e o remetente explícito.
-    const from = sender(p.send_as || currentAccount(), p.from_name);
+    const from = sender(p.send_as || (await identify()) || currentAccount(), p.from_name);
     const r = await call('UpdateItem', {
       __type: 'UpdateItemRequest:#Exchange', ConflictResolution: 'AutoResolve', MessageDisposition: 'SendAndSaveCopy',
       ComposeOperation: 'newMail', SendCalendarInvitationsOrCancellations: 'SendToNone', SuppressReadReceipts: true,
@@ -559,8 +559,15 @@
   }
 
   // ---------- despacho ----------
+  // endereço da conta pessoal (token sem JWT): configuração do Outlook, ou o remetente dos últimos itens enviados se forem todos o mesmo
+  const sentFallback = async () => {
+    const r = await search({ folder: 'sentitems', limit: 5 });
+    const set = new Set((r.items || []).map((i) => /<([^>]+)>/.exec(i.from || '')?.[1] || i.from || '').map((a) => String(a).trim().toLowerCase()).filter((a) => a.includes('@')));
+    return set.size === 1 ? [...set][0] : null;
+  };
+  const identify = () => O.core.resolveIdentity(sentFallback);
   const handlers = {
-    status: async () => ({
+    status: async () => (await identify(), {
       account: currentAccount(), accounts: auths().map((a) => ({ account: a.account, session_age_s: Math.round((Date.now() - a.at) / 1000) })),
       host: location.host,
     }),

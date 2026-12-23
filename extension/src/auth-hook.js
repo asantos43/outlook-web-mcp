@@ -11,8 +11,8 @@
     try {
       const p = auth.split(' ')[1].split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
       const j = JSON.parse(atob(p + '==='.slice((p.length + 3) % 4)));
-      return String(j.upn || j.preferred_username || j.unique_name || j.email || '?').toLowerCase();
-    } catch (e) { return '?'; }
+      return String(j.upn || j.preferred_username || j.unique_name || j.email || window.__owmIdentity || '?').toLowerCase();
+    } catch (e) { return window.__owmIdentity || '?'; }   // conta pessoal: sem JWT; o endereço vem de owa-core.js (resolveIdentity)
   };
   window.__owmAuths = window.__owmAuths || {};
   const store = (auth, sid, ver) => {

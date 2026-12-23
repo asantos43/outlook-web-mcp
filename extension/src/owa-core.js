@@ -99,7 +99,40 @@
     return JSON.parse(text);
   }
 
+  // Conta pessoal (Outlook.com): o token (MSAuth1.0) não é um JWT e não traz o endereço. Descobre-o pela configuração do próprio
+  // Outlook (GetOwaUserConfiguration → SessionSettings); se não vier, por `fallback` (o remetente dos itens enviados).
+  // Só endereços de e-mail válidos valem; nunca se adivinha.
+  const EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+  const findSettings = (o, d = 0) => {
+    if (!o || typeof o !== 'object' || d > 6) return null;
+    if (o.SessionSettings && typeof o.SessionSettings === 'object') return o.SessionSettings;
+    for (const v of Object.values(o)) { const r = findSettings(v, d + 1); if (r) return r; }
+    return null;
+  };
+  const ownAddress = (resp) => {
+    const s = findSettings(resp);
+    if (!s) return null;
+    for (const k of ['UserEmailAddress', 'PrimarySmtpAddress', 'LogonEmailAddress', 'UserPrincipalName']) {
+      const v = typeof s[k] === 'string' ? s[k].trim() : '';
+      if (EMAIL.test(v)) return v.toLowerCase();
+    }
+    return null;
+  };
+  async function resolveIdentity(fallback) {
+    if (window.__owmIdentity) return window.__owmIdentity;
+    if (!(window.__owmAuths || {})['?']) return null;   // só quando há token sem endereço
+    let addr = null;
+    try { addr = ownAddress(await rawAction('GetOwaUserConfiguration', { __type: 'GetOwaUserConfigurationRequest:#Exchange' })); } catch (e) { /* plano B */ }
+    if (!addr && fallback) { try { addr = await fallback(); } catch (e) { /* segue sem */ } }
+    if (!addr || !EMAIL.test(addr)) return null;
+    addr = addr.toLowerCase();
+    window.__owmIdentity = addr;   // auth-hook.js passa a rotular os próximos tokens com este endereço
+    const old = window.__owmAuths['?'];
+    if (old) { delete window.__owmAuths['?']; window.__owmAuths[addr] = { ...(window.__owmAuths[addr] || {}), ...old, account: addr }; }
+    return addr;
+  }
+
   const currentAccount = () => (pickAuth(null) || {}).account || null;
 
-  O.core = { call, ok, rawAction, P, XP, pickAuth, auths, currentAccount, err, sleep };
+  O.core = { call, ok, rawAction, P, XP, pickAuth, auths, currentAccount, resolveIdentity, ownAddress, err, sleep };
 })();
