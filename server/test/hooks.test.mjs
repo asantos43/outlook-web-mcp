@@ -2,7 +2,7 @@
 // Executa o hook como o Claude Code executa a forma exec (programa + args, sem shell), com o que está no settings.json.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -79,6 +79,31 @@ await t('o que a espera entregou (read_seq) não volta pelo hook', () => {
   writeFileSync(join(home, 'watch-state.json'), JSON.stringify({ read_seq: 4 }));
   assert.equal(hook('UserPromptSubmit', 's1'), null);
   assert.equal(hook('UserPromptSubmit', 's4'), null);
+});
+
+await t('várias contas: avisos de cada conta, com a conta no texto e cursores separados (as numerações se repetem)', () => {
+  const acc = (id, seq, extra = {}) => {
+    mkdirSync(join(home, 'accounts', id), { recursive: true });
+    appendFileSync(join(home, 'accounts', id, 'events.jsonl'), JSON.stringify({ seq, at: new Date().toISOString(), type: 'email', tags: ['x'], id: `#${seq}`, from: 'bia@orion.com', subject: `Conta ${id} aviso ${seq}`, ...extra }) + '\n');
+  };
+  acc('work', 1); acc('home', 1);   // mesma numeração nas duas contas
+  const o = hook('UserPromptSubmit', 'sc');
+  assert.match(o.additionalContext, /\[conta work\].*Conta work aviso 1/);
+  assert.match(o.additionalContext, /\[conta home\].*Conta home aviso 1/);
+  assert.equal(hook('UserPromptSubmit', 'sc'), null, 'não repete');
+  acc('home', 2);
+  const p = hook('UserPromptSubmit', 'sc');
+  assert.match(p.additionalContext, /Conta home aviso 2/);
+  assert.doesNotMatch(p.additionalContext, /Conta work/);
+  // o que a espera de uma conta já entregou não volta por ela, mas a outra continua recebendo
+  acc('work', 2); acc('home', 3);
+  writeFileSync(join(home, 'accounts', 'home', 'watch-state.json'), JSON.stringify({ read_seq: 3 }));
+  const q = hook('UserPromptSubmit', 'sc');
+  assert.match(q.additionalContext, /Conta work aviso 2/);
+  assert.doesNotMatch(q.additionalContext, /Conta home/);
+  // lembrete de abertura: uma espera por conta
+  writeFileSync(join(home, 'accounts', 'work', 'watch.json'), JSON.stringify({ enabled: true }));
+  assert.match(hook('SessionStart').additionalContext, /uma espera por conta/);
 });
 
 await t('desinstalar remove só as nossas entradas e a variável', () => {

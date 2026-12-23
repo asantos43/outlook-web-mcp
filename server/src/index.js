@@ -35,7 +35,7 @@ import { headerRisk, onlyEncryptedRisk, relaxEncryptedRisk, senderTrust } from '
 import { archiveMail, restoreMail } from './mailarchive.js';
 import { mailboxUsage, walkIndex } from './usage.js';
 import { resolveArgs, shortenIds, toHandle, fromHandle } from './handles.js';
-import { accountDir, listAccounts, resolveAccount, withAccount } from './accounts.js';
+import { accountDir, currentAccount, listAccounts, resolveAccount, withAccount } from './accounts.js';
 import { saveResult, loadResult, previousResult, diffResults, queryResult, listResults, compact, asTable } from './results.js';
 import { CachingBridge, syncCorpus, corpusQuery, corpusStats, corpusClear } from './corpus.js';
 import { explainMessage, saveFixture, checkFixtures, listFixtures, fixturesDir } from './analyze.js';
@@ -174,8 +174,9 @@ const ANALYSIS = new Set(['outlook_find_bills', 'outlook_scan_threats', 'outlook
 const SUMMARIZE = {};                   // tool -> (data) => versão compacta específica
 // Ferramentas que não falam com uma conta (arquivos locais, estado global): não pedem `account`. Todas as outras o aceitam
 // e, havendo mais de uma conta cadastrada, exigem (não existe conta principal; ver accounts.js).
-const NO_ACCOUNT = new Set(['outlook_status', 'outlook_watch', 'outlook_plugins', 'outlook_wait_events', 'outlook_events', 'outlook_routines',
-  'outlook_read_attachment', 'outlook_result', 'outlook_result_diff', 'outlook_check_files', 'outlook_fixture', 'outlook_eml_to_pdf', 'outlook_mark']);
+// (avisos, plugins, marcas e espera de avisos são por conta: pedem `account`)
+const NO_ACCOUNT = new Set(['outlook_status', 'outlook_routines', 'outlook_read_attachment', 'outlook_result', 'outlook_result_diff',
+  'outlook_check_files', 'outlook_fixture', 'outlook_eml_to_pdf']);
 const ACCOUNT_ARG = z.string().optional()
   .describe('Conta Microsoft (id cadastrado). Obrigatória quando há mais de uma conta, a menos que o apelido #n do e-mail já diga qual. Veja outlook_status.');
 
@@ -442,13 +443,25 @@ server.registerTool('outlook_calendar_respond', {
 // ---------------- avisos (vigia + channel) ----------------
 const channelLog = (m) => { try { appendFileSync(join(DIR, 'channel.log'), `${new Date().toISOString()} pid ${process.pid} ${m}
 `); } catch { /* sem log */ } };
-const watcher = createWatcher({
-  bridge, version: VERSION,
+// Um vigia por conta (cada uma com o seu estado, a sua trava e os seus eventos). Sem contas cadastradas, um só, como sempre.
+const watchers = new Map();
+const makeWatcher = (account) => createWatcher({
+  bridge, version: VERSION, account,
   // cada envio ao channel fica anotado em channel.log (diagnóstico: o Claude Code descarta em silêncio se o channel não estiver ativo)
-  push: (content, meta) => Promise.resolve(live?.server.notification({ method: 'notifications/claude/channel', params: { content, meta } }))
-    .then(() => channelLog(`enviado seq ${meta.seq} (${meta.tipo})`), (e) => channelLog(`falhou seq ${meta.seq}: ${e.message}`)),
-  log: (m) => process.stderr.write(`[outlook-web] ${m}\n`),
+  push: (content, meta) => Promise.resolve(live?.server.notification({ method: 'notifications/claude/channel', params: { content, meta: { ...meta, ...(account ? { conta: account } : {}) } } }))
+    .then(() => channelLog(`enviado seq ${meta.seq} (${meta.tipo})${account ? ` conta ${account}` : ''}`), (e) => channelLog(`falhou seq ${meta.seq}: ${e.message}`)),
+  log: (m) => process.stderr.write(`[outlook-web]${account ? ` [${account}]` : ''} ${m}\n`),
 });
+const watcherOf = (account) => { let w = watchers.get(account ?? null); if (!w) watchers.set(account ?? null, w = makeWatcher(account ?? null)); return w; };
+// as contas que este processo vigia: a fixada pela sessão, ou todas as cadastradas, ou (sem contas) a única de sempre
+const myAccounts = () => {
+  const pinned = process.env.OUTLOOK_WEB_MCP_ACCOUNT;
+  if (pinned) return [pinned];
+  const all = listAccounts().map((c) => c.id);
+  return all.length ? all : [null];
+};
+// quem chama as ferramentas fala com o vigia da conta da chamada
+const watcher = new Proxy({}, { get: (_, k) => (...a) => watcherOf(currentAccount())[k](...a) });
 const rule = z.object({ name: z.string().max(60).optional(), subject: z.string().max(200).optional().describe('Assunto contém.'),
   text: z.string().max(200).optional().describe('Termo no assunto ou na prévia.'), from: z.string().max(200).optional().describe('Remetente contém (nome ou endereço).'),
   mailbox: z.string().optional().describe('Só nesta caixa de grupo.') });
@@ -534,24 +547,31 @@ server.registerTool('outlook_events', {
   inputSchema: { limit: z.number().int().min(1).max(500).optional(), all: z.boolean().optional(), since_seq: z.number().int().min(0).optional() },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
 }, async (a) => { try { return text(takeEvents(a)); } catch (e) { return { ...text(`Erro: ${e.message}`), isError: true }; } });
-if (loadWatch().enabled && !process.env.OUTLOOK_WEB_MCP_NO_CHORES) watcher.start();   // sessão curta de rotina não vigia
+if (!process.env.OUTLOOK_WEB_MCP_NO_CHORES) {   // sessão curta de rotina não vigia
+  for (const acc of myAccounts()) { try { if (withAccount(acc, () => loadWatch().enabled)) watcherOf(acc).start(); } catch (e) { process.stderr.write(`[outlook-web] vigia ${acc || ''}: ${e.message}\n`); } }
+}
 
 // ---------------- backup contínuo e autoteste ----------------
 const notifySystem = (ev) => appendEvent({ type: 'sistema', ...ev });
-const selfState = join(DIR, 'selftest.json');
 let working = false;
-// de minuto em minuto: o backup agendado e, com avisos ou backup ligados, o autoteste diário
+// de minuto em minuto, para cada conta: o backup agendado e, com avisos ou backup ligados, o autoteste diário
 async function chores() {
   if (working) return;
   working = true;
   try {
-    await scheduledBackup(bridge, notifySystem);
-    if (loadWatch().enabled || loadBackupConfig().agenda) {
-      let st = {}; try { st = JSON.parse(readFileSync(selfState, 'utf8')); } catch { /* primeira vez */ }
-      if (await scheduledSelfTest(bridge, st, notifySystem)) writeFileSync(selfState, JSON.stringify(st));
+    for (const acc of myAccounts()) {
+      await withAccount(acc, async () => {
+        try {
+          await scheduledBackup(bridge, notifySystem);
+          if (loadWatch().enabled || loadBackupConfig().agenda) {
+            const selfState = join(accountDir(), 'selftest.json');
+            let st = {}; try { st = JSON.parse(readFileSync(selfState, 'utf8')); } catch { /* primeira vez */ }
+            if (await scheduledSelfTest(bridge, st, notifySystem)) writeFileSync(selfState, JSON.stringify(st));
+          }
+        } catch (e) { process.stderr.write(`[outlook-web] tarefas${acc ? ` [${acc}]` : ''}: ${e.message}\n`); }
+      });
     }
-  } catch (e) { process.stderr.write(`[outlook-web] tarefas: ${e.message}\n`); }
-  finally { working = false; }
+  } finally { working = false; }
 }
 if (!process.env.OUTLOOK_WEB_MCP_NO_CHORES) setInterval(chores, 60000).unref();
 

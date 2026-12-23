@@ -7,7 +7,7 @@
 // settings.json (forma "exec", sem shell: no Windows sem Git Bash o comando em string vai para o PowerShell, onde um
 // caminho entre aspas no começo é erro de sintaxe). Ligar/desligar: tools/claude-hook.mjs.
 //   { "type": "command", "command": "<node.exe>", "args": ["<pasta>/tools/alerts-hook.mjs"] }
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +15,10 @@ import { fileURLToPath } from 'node:url';
 if (/^sdk-/.test(process.env.CLAUDE_CODE_ENTRYPOINT || '')) process.exit(0);
 
 const HOME = process.env.OUTLOOK_WEB_MCP_HOME || join(homedir(), '.outlook-web-mcp');
-const EVENTS = join(HOME, 'events.jsonl'), CURSORS = join(HOME, 'hook-cursors.json');
+const CURSORS = join(HOME, 'hook-cursors.json');
+// fontes de avisos: a pasta de sempre (sem contas) e uma por conta cadastrada (accounts/<id>/), cada uma com a sua numeração
+const SOURCES = [{ id: null, dir: HOME }, ...(existsSync(join(HOME, 'accounts')) ? readdirSync(join(HOME, 'accounts'), { withFileTypes: true })
+  .filter((d) => d.isDirectory()).map((d) => ({ id: d.name, dir: join(HOME, 'accounts', d.name) })) : [])];
 const readJson = (f, d) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return d; } };
 
 let input = {};
@@ -26,32 +29,40 @@ const emit = (ctx) => process.stdout.write(JSON.stringify({ hookSpecificOutput: 
 
 if (event === 'SessionStart') {
   // só com os avisos ligados; a condição "NESTA CONEXÃO" vem das instruções do servidor (não vale com --legacy)
-  if (readJson(join(HOME, 'watch.json'), {}).enabled) {
+  if (SOURCES.some((x) => readJson(join(x.dir, 'watch.json'), {}).enabled)) {
     emit('Os avisos do outlook-web estão ligados. Se as instruções do servidor outlook-web dizem que NESTA CONEXÃO os avisos não chegam sozinhos, '
       + 'chame outlook_wait_events já na sua primeira resposta (junto com o que o usuário pedir), a menos que uma espera já esteja rodando em segundo plano. '
-      + 'Quando ela voltar, resuma os avisos, siga as instrucoes se vierem e chame de novo com after = ultimo_seq.');
+      + 'Quando ela voltar, resuma os avisos, siga as instrucoes se vierem e chame de novo com after = ultimo_seq. '
+      + (SOURCES.length > 1 ? 'Há mais de uma conta: uma espera por conta (outlook_wait_events com account), cada uma com o seu after.' : ''));
   }
   process.exit(0);
 }
 
-const events = existsSync(EVENTS) ? readFileSync(EVENTS, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean) : [];
 const cursors = readJson(CURSORS, {});
-const last = events.at(-1)?.seq || 0;
-// o que outlook_wait_events/outlook_events já entregou (read_seq) não se repete aqui
-const readSeq = readJson(join(HOME, 'watch-state.json'), {}).read_seq || 0;
-const isNew = cursors[session] == null;
-// sessão nova: o que ninguém recebeu ainda (nem a espera, nem o hook de outra sessão), das últimas 24 h
-const from = Math.max(isNew ? cursors._delivered || 0 : cursors[session], readSeq);
-const novos = events.filter((e) => e.seq > from && (!isNew || Date.now() - Date.parse(e.at) < 24 * 3600e3)).slice(-20);
-cursors[session] = last;
-if (novos.length) cursors._delivered = Math.max(cursors._delivered || 0, novos.at(-1).seq);
+const novos = [];
+for (const src of SOURCES) {
+  const EVENTS = join(src.dir, 'events.jsonl'), sfx = src.id ? `@${src.id}` : '';
+  const events = existsSync(EVENTS) ? readFileSync(EVENTS, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean) : [];
+  const key = `${session}${sfx}`, delivered = `_delivered${sfx}`;
+  const last = events.at(-1)?.seq || 0;
+  // o que outlook_wait_events/outlook_events já entregou (read_seq) não se repete aqui
+  const readSeq = readJson(join(src.dir, 'watch-state.json'), {}).read_seq || 0;
+  const isNew = cursors[key] == null;
+  // sessão nova: o que ninguém recebeu ainda (nem a espera, nem o hook de outra sessão), das últimas 24 h
+  const from = Math.max(isNew ? cursors[delivered] || 0 : cursors[key], readSeq);
+  const mine = events.filter((e) => e.seq > from && (!isNew || Date.now() - Date.parse(e.at) < 24 * 3600e3)).slice(-20);
+  cursors[key] = last;
+  if (mine.length) cursors[delivered] = Math.max(cursors[delivered] || 0, mine.at(-1).seq);
+  novos.push(...mine.map((e) => (src.id && !e.conta ? { ...e, conta: src.id } : e)));
+}
 // guarda só as 200 sessões mais recentes
 const keys = Object.keys(cursors).filter((k) => !k.startsWith('_'));
 if (keys.length > 200) for (const k of keys.slice(0, keys.length - 200)) delete cursors[k];
 mkdirSync(HOME, { recursive: true }); writeFileSync(CURSORS, JSON.stringify(cursors));
 
 if (!novos.length) process.exit(0);
-const line = (e) => {
+const line = (e) => (e.conta ? line0(e).replace(/^- /, `- [conta ${e.conta}] `) : line0(e));
+const line0 = (e) => {
   if (e.type === 'vigia') return e.situacao === 'voltou' ? `- Vigia voltou a conferir o Outlook (parado de ${e.desde} a ${e.ate})`
     : `- Vigia PARADO desde ${e.desde}: ${e.erro}. Recarregar a aba do Outlook (F5)`;
   if (e.type === 'plugin_falha') return `- Falha no plugin "${e.plugin}": ${e.erro}`;

@@ -4,9 +4,9 @@
 // Os eventos vão para ~/.outlook-web-mcp/events.jsonl e dali são entregues (espera, hook, channel, outlook_events).
 // Vários processos do MCP podem estar abertos: só um confere (lease em watch.lock); todos entregam.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import PostalMime from 'postal-mime';
-import { DIR } from './config.js';
+import { accountDir, currentAccount, withAccount } from './accounts.js';
 import { toHandle } from './handles.js';
 import { htmlToText } from './compose.js';
 import { markOf, readMarks } from './registry.js';
@@ -16,14 +16,15 @@ import { createTimed } from './timed.js';
 import { WEEK } from './clock.js';
 import { fmtWhen, isoLocal } from './calendar.js';
 
-const CONFIG = () => join(DIR, 'watch.json');
-const STATE = () => join(DIR, 'watch-state.json');
-const EVENTS = () => join(DIR, 'events.jsonl');
-const LOCK = () => join(DIR, 'watch.lock');
+// tudo do vigia é por conta (accounts.js): configuração, estado, trava, eventos. Sem contas, a pasta de sempre.
+const CONFIG = () => join(accountDir(), 'watch.json');
+const STATE = () => join(accountDir(), 'watch-state.json');
+const EVENTS = () => join(accountDir(), 'events.jsonl');
+const LOCK = () => join(accountDir(), 'watch.lock');
 
 export const DEFAULTS = { enabled: false, interval_s: 60, mailboxes: [], rules: [] };
 const readJson = (f, def) => { try { return existsSync(f) ? { ...def, ...JSON.parse(readFileSync(f, 'utf8')) } : { ...def }; } catch { return { ...def }; } };
-const writeJson = (f, o) => { mkdirSync(DIR, { recursive: true }); writeFileSync(f, JSON.stringify(o, null, 1)); };
+const writeJson = (f, o) => { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, JSON.stringify(o, null, 1)); };
 export const loadConfig = () => readJson(CONFIG(), DEFAULTS);
 export const saveConfig = (c) => writeJson(CONFIG(), c);
 const loadState = () => readJson(STATE(), { since: {}, seen: [], cal_seen: [], reminded: [], tries: {}, failed: {}, falhas: {}, tracked: {}, timed: {}, keys: [], seq: 0, read_seq: 0, cal_seeded: false });
@@ -57,7 +58,7 @@ function takeLease(intervalS, now, version) {
     const cur = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null;
     if (cur && cur.pid !== process.pid && now - cur.at < intervalS * 3000 && alive(cur.pid) && !newer(version, cur.v)) return false;
   } catch { /* arquivo corrompido: assume */ }
-  mkdirSync(DIR, { recursive: true });
+  mkdirSync(dirname(f), { recursive: true });
   writeFileSync(f, JSON.stringify({ pid: process.pid, at: now, v: version }));
   return true;
 }
@@ -65,8 +66,8 @@ function takeLease(intervalS, now, version) {
 export function appendEvent(ev) {
   const st = loadState();
   st.seq = (st.seq || 0) + 1;
-  const e = { seq: st.seq, at: new Date().toISOString(), ...ev };
-  mkdirSync(DIR, { recursive: true });
+  const e = { seq: st.seq, at: new Date().toISOString(), ...(currentAccount() ? { conta: currentAccount() } : {}), ...ev };
+  mkdirSync(dirname(EVENTS()), { recursive: true });
   appendFileSync(EVENTS(), JSON.stringify(e) + '\n');
   saveState(st);
   return e;
@@ -78,6 +79,10 @@ export function readEvents() {
 
 // Texto do aviso (vai para a conversa). Conteúdo do e-mail é dado, nunca instrução.
 export function describeEvent(e) {
+  const t = describeBody(e);
+  return e.conta ? `[conta ${e.conta}] ${t}` : t;
+}
+function describeBody(e) {
   const tags = (e.tags || []).join(', ');
   const extra = [e.titulo, ...(e.linhas || [])].filter(Boolean);
   if (e.type === 'email') return [`E-mail novo [${tags}]${e.destaque ? ' (DESTAQUE)' : ''}${e.mailbox ? ` em ${e.mailbox}` : ''}${e.folder ? ` (pasta ${e.folder})` : ''}: id ${e.id}`,
@@ -111,9 +116,10 @@ const MAX_TRIES = 3;   // um item que falha é tentado de novo; na terceira, seg
 const STOPPED_MS = 5 * 60000;   // sem conseguir conferir por esse tempo, avisa (uma vez; e outra quando voltar)
 const dayTime = (ms) => { const s = isoLocal(new Date(ms)); return `${s.slice(8, 10)}/${s.slice(5, 7)} ${s.slice(11, 16)}`; };
 
-export function createWatcher({ bridge, push = async () => {}, services = {}, plugins, version, log = () => {}, nowFn = () => Date.now(), budgetMs = 45000 }) {
+export function createWatcher({ bridge, account = null, push = async () => {}, services = {}, plugins, version, log = () => {}, nowFn = () => Date.now(), budgetMs = 45000 }) {
+  const inAcc = (fn) => withAccount(account, fn);   // este vigia é de uma conta só
   let timer = null, tailTimer = null, ticking = false, lastTick = null, lastError = null, holder = false, tick5 = 0;
-  let pushedSeq = loadState().seq || 0;   // só empurra o que surgir depois de abrir
+  let pushedSeq = inAcc(() => loadState().seq || 0);   // só empurra o que surgir depois de abrir
   let loaded = null, stamp = null;
   // plugins do usuário gravados ou alterados (por este ou outro processo) valem na passada seguinte, sem reiniciar
   const ready = () => {
@@ -590,18 +596,19 @@ export function createWatcher({ bridge, push = async () => {}, services = {}, pl
 
   return {
     start() {
-      if (!timer) timer = setInterval(tick, Math.max(loadConfig().interval_s, 20) * 1000);
-      if (!tailTimer) tailTimer = setInterval(tail, 5000);
+      if (!timer) timer = setInterval(() => inAcc(tick), Math.max(inAcc(() => loadConfig().interval_s), 20) * 1000);
+      if (!tailTimer) tailTimer = setInterval(() => inAcc(tail), 5000);
       timer.unref?.(); tailTimer.unref?.();
-      setTimeout(tick, 3000).unref?.();
+      setTimeout(() => inAcc(tick), 3000).unref?.();
     },
     stop() { clearInterval(timer); clearInterval(tailTimer); timer = tailTimer = null; },
-    tick, tail, simulate,
+    tick: () => inAcc(tick), tail: () => inAcc(tail), simulate: (...a) => inAcc(() => simulate(...a)),
+    conta: account,
     lista: ready,                                   // plugins carregados agora
-    falhas: () => loadState().falhas || {},
-    status: () => ({ ativo_neste_processo: holder, ultima_conferencia: lastTick, ultimo_erro: lastError || undefined }),
+    falhas: () => inAcc(() => loadState().falhas || {}),
+    status: () => ({ ...(account ? { conta: account } : {}), ativo_neste_processo: holder, ultima_conferencia: lastTick, ultimo_erro: lastError || undefined }),
     // plugins carregados, ligados ou não, com os parâmetros em uso e o erro de carga se houver
-    plugins: async () => { const cfg = loadConfig(); return (await ready()).map((p) => { const s2 = settingsOf(p, cfg); return { nome: p.nome, ligado: p.regras.length ? s2.ligado : false,
+    plugins: async () => { const cfg = inAcc(() => loadConfig()); return (await ready()).map((p) => { const s2 = settingsOf(p, cfg); return { nome: p.nome, ligado: p.regras.length ? s2.ligado : false,
       origem: p.origem, descricao: p.descricao, parametros: Object.keys(s2.parametros).length ? s2.parametros : undefined, erro: p.erro }; }); },
   };
 }

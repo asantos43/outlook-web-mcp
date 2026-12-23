@@ -123,6 +123,42 @@ await t('estado separado por conta: diário de desfazer, marcas e resultados nã
   assert.notEqual(idW, idH);
 });
 
+await t('vigia por conta: configuração, estado e eventos separados; cada aviso diz a conta; cada vigia confere a sua conta', async () => {
+  const W = await import('../src/watch.js');
+  const hist = [];
+  const mkBridge = (acc) => ({ request: async (cmd) => { hist.push([acc, cmd]); if (cmd === 'status') return { account: `${acc}@orion.example` }; return { items: [], value: [] }; } });
+  // configuração por conta
+  withAccount('work', () => W.saveConfig({ ...W.DEFAULTS, enabled: true, interval_s: 30 }));
+  assert.equal(withAccount('work', () => W.loadConfig().enabled), true);
+  assert.equal(withAccount('home', () => W.loadConfig().enabled), false, 'ligar o vigia de uma conta não liga o da outra');
+  // eventos e numeração por conta, com o nome da conta no aviso
+  const ew = withAccount('work', () => W.appendEvent({ type: 'sistema', titulo: 'aviso A' }));
+  const eh = withAccount('home', () => W.appendEvent({ type: 'sistema', titulo: 'aviso B' }));
+  assert.equal(ew.seq, 1); assert.equal(eh.seq, 1, 'cada conta numera os seus avisos');
+  assert.equal(ew.conta, 'work'); assert.match(W.describeEvent(ew), /^\[conta work\] aviso A/);
+  assert.deepEqual(withAccount('work', () => W.readEvents().map((e) => e.titulo)), ['aviso A']);
+  assert.deepEqual(withAccount('home', () => W.readEvents().map((e) => e.titulo)), ['aviso B']);
+  assert.equal(withAccount(null, () => W.readEvents().length), 0, 'sem conta (modo antigo) é a pasta de sempre');
+  // espera de avisos: a de uma conta só vê os avisos dela
+  const w = await withAccount('home', () => W.waitEvents({ after: 0, timeout_ms: 2000, poll_ms: 50 }));
+  assert.deepEqual(w.eventos.map((e) => e.texto), ['[conta home] aviso B']);
+  const tk = withAccount('work', () => W.takeEvents({ all: true }));
+  assert.deepEqual(tk.eventos.map((e) => e.titulo), ['aviso A']);
+  // cada vigia roda no contexto da sua conta (a ponte vê a conta certa) e trava em pasta própria
+  const { currentAccount } = await import('../src/accounts.js');
+  const seen = [];
+  const mk = (acc) => W.createWatcher({ account: acc, version: '9.9.9', plugins: [], bridge: { request: async (cmd) => { seen.push([acc, currentAccount(), cmd]); if (cmd === 'status') return { account: `${acc}@orion.example` }; return { items: [], value: [] }; } } });
+  withAccount('home', () => W.saveConfig({ ...W.DEFAULTS, enabled: true, interval_s: 30 }));
+  const ww = mk('work'), wh = mk('home');
+  await ww.tick(); await wh.tick();
+  assert.ok(seen.length >= 2 && seen.every(([acc, ctx]) => acc === ctx), 'a ponte é chamada dentro da conta do vigia');
+  assert.ok(seen.some(([acc]) => acc === 'work') && seen.some(([acc]) => acc === 'home'));
+  assert.equal(ww.status().conta, 'work');
+  const { existsSync } = await import('node:fs');
+  assert.ok(existsSync(join(home, 'accounts', 'work', 'watch.lock')) && existsSync(join(home, 'accounts', 'home', 'watch.lock')), 'uma trava por conta');
+  assert.ok(!existsSync(join(home, 'watch.lock')));
+});
+
 await hub.stop();
 assert.ok(made.every((d) => d.stopped), 'parar a ponte para todos os navegadores');
 
@@ -140,8 +176,8 @@ await t('ferramentas: `account` aparece onde há conta e não nas ferramentas lo
   const c = await mcp();
   const tools = (await c.listTools()).tools;
   const has = (n) => 'account' in (tools.find((x) => x.name === n).inputSchema.properties || {});
-  for (const nome of ['outlook_search', 'outlook_get_message', 'outlook_create_draft', 'outlook_send_draft', 'outlook_login', 'outlook_sync']) assert.ok(has(nome), `${nome} deveria aceitar account`);
-  for (const nome of ['outlook_result', 'outlook_check_files', 'outlook_read_attachment', 'outlook_watch', 'outlook_wait_events']) assert.ok(!has(nome), `${nome} não deveria pedir account`);
+  for (const nome of ['outlook_search', 'outlook_get_message', 'outlook_create_draft', 'outlook_send_draft', 'outlook_login', 'outlook_sync', 'outlook_watch', 'outlook_wait_events', 'outlook_events', 'outlook_plugins', 'outlook_mark']) assert.ok(has(nome), `${nome} deveria aceitar account`);
+  for (const nome of ['outlook_result', 'outlook_check_files', 'outlook_read_attachment', 'outlook_routines']) assert.ok(!has(nome), `${nome} não deveria pedir account`);
   assert.ok(has('outlook_status'), 'o status aceita account (opcional)');
   await c.close();
 });

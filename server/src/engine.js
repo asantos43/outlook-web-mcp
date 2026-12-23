@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DIR } from './config.js';
+import { accountDir } from './accounts.js';
 import { isClock, validDays } from './clock.js';
 
 export const BUILTIN_DIR = fileURLToPath(new URL('../plugins', import.meta.url));
@@ -200,11 +201,11 @@ export async function evaluate({ rules, fact, ctxFor }) {
 
 // memória de cada plugin (um JSON em ~/.outlook-web-mcp/plugin-data)
 export function memoryOf(name) {
-  const file = join(DIR, 'plugin-data', `${String(name).replace(/[^\w.-]/g, '_')}.json`);
+  const file = join(accountDir(), 'plugin-data', `${String(name).replace(/[^\w.-]/g, '_')}.json`);   // memória do plugin: por conta
   const read = () => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return {}; } };
   return {
     ler: (key) => read()[key],
-    gravar: (key, value) => { const all = read(); all[key] = value; mkdirSync(join(DIR, 'plugin-data'), { recursive: true }); writeFileSync(file, JSON.stringify(all)); },
+    gravar: (key, value) => { const all = read(); all[key] = value; mkdirSync(join(accountDir(), 'plugin-data'), { recursive: true }); writeFileSync(file, JSON.stringify(all)); },
   };
 }
 
