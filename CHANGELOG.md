@@ -2,6 +2,14 @@
 
 Newest first. "Validated live" means tested against the real Outlook on the web, not only the simulated test suite.
 
+## 0.31.2 (2026-12-23): documentation for several accounts
+* The README now says up front that work (Microsoft 365) and personal (Outlook.com) accounts are both supported, and several at once.
+  New or updated: README, configuration, alerts, routines, backup, security, installation, email, analysis, development, CLAUDE.md and the
+  Portuguese guide (`installer/LEIA-ME.txt`, with the account migration).
+* The `/rotinas` skill now tells the agent that, with two or more accounts, a routine belongs to one account and every
+  `outlook_routines` call needs `account`: it asks which one instead of picking.
+* No change to the tools or to the data.
+
 ## 0.31.1 (2026-12-23): address of a personal account
 * A personal Outlook.com account's token does not carry its address, so it showed as `?` (also the sender when sending). The page now asks
   Outlook itself (`GetOwaUserConfiguration`), and falls back to the sender of the latest sent items when they are all the same.

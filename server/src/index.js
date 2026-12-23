@@ -51,7 +51,7 @@ import { listEvents, getEvent, findFree, createEvent, updateEvent, deleteEvent, 
 import { appendFileSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 
-const VERSION = '0.31.1';
+const VERSION = '0.31.2';
 if (process.argv.includes('--version')) { console.log(VERSION); process.exit(0); }
 if (process.argv.includes('--doctor')) {
   const { doctor } = await import('./doctor.js');
