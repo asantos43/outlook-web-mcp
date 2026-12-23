@@ -2,8 +2,9 @@
 
 [← README](../README.md)
 
-All tools take `mailbox` (a group address) or omit it for your own mailbox. Ids come back as short handles (`#12`) that
-every tool accepts; a handle remembers its mailbox. Big answers are compact and carry a `result_id`; `detail: "full"`
+All tools take `mailbox` (a group address) or omit it for your own mailbox. With several accounts they also take `account`
+(required when two or more are registered, see [configuration](configuration.md#several-accounts)). Ids come back as short
+handles (`#12`) that every tool accepts; a handle remembers its mailbox and its account. Big answers are compact and carry a `result_id`; `detail: "full"`
 returns everything.
 
 ## How it works

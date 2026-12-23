@@ -16,6 +16,9 @@ Your mailbox and your groups, as ordinary `.eml` files on your own disk, that ca
 
 * **What is copied:** every mail folder of the mailbox, except the system ones (Deleted Items, Junk, Drafts, Outbox).
   `caixas: ["todas"]` means your mailbox and every group you belong to.
+* **With several accounts** a backup belongs to one account (`account`): its schedule (`backup.json`) and its default folder
+  (`accounts/<id>/backups`) are the account's own, and `todas` means that account's mailbox and groups only. Schedule one per
+  account; archives and restores also act on the account you name.
 * **Format:** `<mailbox>/<folder>/<month>/<date>_<subject>.eml` (the original message, with attachments) and a
   `manifest.jsonl` with folder, dates, read state, categories and SHA-256.
 * **Incremental:** a run downloads only what the folder does not have yet. It lists the period since the last complete run

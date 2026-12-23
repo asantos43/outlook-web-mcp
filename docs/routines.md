@@ -60,11 +60,23 @@ Summarize $period. ${focus:}
   it**: what the package improves in the template reaches your routine, and what is yours stays in the values.
 * A value with no default is required: creating, changing or testing refuses it right away, not at the unattended run.
 * `ver` shows the text, the parameters and the final text; the preview of every change shows the final text too.
-* Values live in `~/.outlook-web-mcp/rotinas/<name>.json` (`parametros`, `modelo`), next to the text `<name>.md`. If
+* Values live in `~/.outlook-web-mcp/rotinas/<name>.json` (`accounts/<id>/rotinas/` with accounts) (`parametros`, `modelo`), next to the text `<name>.md`. If
   `<name>.md` exists it wins over the template; delete it to follow the template again.
 
 The shipped `resumo-diario` has one parameter, `foco`: what the summary should look at closely
 (e.g. *"open the margin reports and say which accounts are flagged"*).
+
+## With several accounts
+
+Routines belong to an account (see [several accounts](configuration.md#several-accounts)):
+
+* `outlook_routines` takes `account`; each account has its own routines, in `accounts/<id>/rotinas/`.
+* The Windows task is named `OutlookWebMCP <routine>@<account>` (for example `OutlookWebMCP resumo-diario@work`).
+* Each run is **pinned to its account** (`OUTLOOK_WEB_MCP_ACCOUNT`): it sees only that account's mail and calendar, and
+  `outlook_send_to_me` writes to **that account's own address** (or to the addresses you fixed for that routine).
+* `rotina.ps1` takes `-Conta <id>`. `/rotinas` goes through `outlook_routines`, so with two or more accounts say which account the routine is for. With no account registered everything works as before.
+* Moving a single-account setup into an account recreates its scheduled routines under that account
+  (`tools/migrar-conta.mjs`, see [configuration](configuration.md#several-accounts)).
 
 ## From the command line
 
@@ -74,6 +86,7 @@ powershell -ExecutionPolicy Bypass -File "%USERPROFILE%\outlook-web-mcp\tools\ro
 
 | Option | Effect |
 |---|---|
+| `-Conta <id>` | The account the routine belongs to (task `OutlookWebMCP resumo-diario@<id>`); without it, the single-account mode. |
 | `-Registrar` | Creates or changes the Windows task `OutlookWebMCP resumo-diario` (`-Hora`, `-Dias seg,sex`; default Monday to Friday). |
 | `-Pausar`, `-Retomar`, `-Estado` | Pauses, resumes, lists the routines as JSON. |
 | `-Para <addresses>` | Sends the report to these addresses (comma, semicolon or space separated, up to 25; a list or group address counts as one) instead of the account in use. Saved by `-Registrar`; `-Para ""` clears it. |

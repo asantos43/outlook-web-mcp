@@ -26,6 +26,7 @@ Peça em português ao agente, por exemplo:
   - "marque uma reunião", "responda o convite"                    agenda
   - "a caixa está cheia, o que dá para apagar?"                   mede, propõe, copia (se você quiser) e só apaga com o seu OK;
                                                                   também pelo comando /limpar-caixa
+  - "adicione a minha conta pessoal", "resuma a manhã nas duas contas"   várias contas (trabalho e pessoal) lado a lado; veja VÁRIAS CONTAS
   - "rode o autoteste"                                            confere se tudo ainda funciona no Outlook Web
   - "todo dia útil às 18h, me mande por e-mail o que pede atenção"   rotina agendada (Windows + Claude Code); /rotinas muda horário,
                                                                   destinatários e parâmetros; veja docs/routines.md
@@ -52,6 +53,19 @@ INSTALAR
      Codex:        comando  codex   ->  digite /mcp  ->  "outlook-web" com as ferramentas outlook_*
    Depois peça: "mostre o outlook_status".
 Se o login expirar, a janela volta; ou peça ao agente: "abra o login do outlook".
+
+VÁRIAS CONTAS (trabalho e pessoal)
+----------------------------------
+Só no modo navegador. Peça ao agente: "adicione a conta pessoal". Ele mostra o que vai fazer e só cadastra com o seu OK;
+depois peça "abra o login da conta <nome>" e entre na janela (a senha só nessa janela, nunca na conversa).
+  - cada conta tem o seu perfil, o seu desfazer, backup, avisos e rotinas: nada se mistura;
+  - não existe conta principal: com duas ou mais, diga de qual conta é o pedido (ou use o número #n de um e-mail, que já lembra a conta);
+  - avisos e rotinas de uma conta nova só começam depois de reiniciar o agente, e os avisos só com o seu OK;
+  - já usa o MCP com uma conta só? Para passar o que existe para uma conta nomeada, rode (com os agentes fechados):
+      node C:\Users\<você>\outlook-web-mcp\tools\migrar-conta.mjs --id trabalho          (só mostra o que mudaria)
+      node C:\Users\<você>\outlook-web-mcp\tools\migrar-conta.mjs --id trabalho --aplicar
+  - remover uma conta só a tira da lista: a pasta dela, com o login, continua em accounts\<nome> até você apagar.
+Detalhes: docs/configuration.md.
 
 COM A EXTENSÃO (alternativa)
 ----------------------------
@@ -83,7 +97,8 @@ REMOVER:   C:\Users\<você>\outlook-web-mcp\Desinstalar.cmd
 
 PROBLEMAS COMUNS
 ----------------
-- "precisa entrar na conta": peça ao agente "abra o login do outlook".
+- "precisa entrar na conta": peça ao agente "abra o login do outlook" (com várias contas: "abra o login da conta <nome>").
+- "informe a conta": há duas ou mais contas e o pedido não disse qual; repita dizendo a conta.
 - Modo extensão, "extensão não conectada": o agente precisa estar aberto (o servidor sobe junto); espere até 30 s e
   confira porta e token no ícone da extensão.
 - Modo extensão, "sem sessão do Outlook": abra o Outlook na Web e clique em qualquer pasta.

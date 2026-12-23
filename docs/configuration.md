@@ -59,12 +59,21 @@ Register them in `config.json` (the `contas` list):
   to move it into `accounts/work/`, register the account, keep the old `#n` handles and recreate the scheduled routines under that account.
 * Personal accounts use the same Outlook calls as work accounts. Group mailboxes do not exist there (`outlook_list_mailboxes`
   reports that in `groups_error`).
+* A personal account's token does not carry its address, so the page asks Outlook for it (and, failing that, reads the sender
+  of the latest sent items when they are all the same). Only a valid email address is accepted; otherwise it shows as `?`.
+* `outlook_status` lists every registered account with its browser state (open, sign-in needed); with one account named it
+  also shows that account's Outlook session.
+* Removing an account only takes it out of `config.json`. Its folder, with the sign-in, stays on disk until you delete
+  `accounts/<id>/` yourself.
+* Adding or removing an account takes effect for tools at once; its **alerts and routines** start only after the agent
+  session is restarted.
 
 ## Local data (`~/.outlook-web-mcp/`)
 
 | Path | Content |
 |---|---|
-| `config.json` | Port and pairing **token** (a secret: don't share it). |
+| `config.json` | Port, pairing **token** (a secret: don't share it), mode and the `contas` list. |
+| `accounts/<id>/` | With accounts registered, one folder per account holding what belongs to that mailbox: sign-in profile, journal, sent and deleted logs, signatures, marks and suppliers (`registry/`), local copy (`corpus/`), backups, `downloads/`, `packages/`, `reports/`, `archives/`, `rotinas/`, alerts (`watch.json`, numbering, `events.jsonl`) and plugin memory. Without accounts, those items sit directly in the data folder, as listed here. `handles.json`, `results/`, `cache/` and your own `plugins/` stay in the data folder and are shared; handles and saved results record their account. |
 | `journal.jsonl`, `sent.jsonl`, `deleted.jsonl` | Undo journal and audit logs. |
 | `handles.json`, `results/` | Short-id map and saved full results (last 300). |
 | `corpus/<mailbox>/` | Local copy for offline analysis (`index.jsonl` + bodies + optional `.eml.gz`). |

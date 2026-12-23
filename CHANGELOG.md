@@ -5,7 +5,8 @@ Newest first. "Validated live" means tested against the real Outlook on the web,
 ## 0.31.1 (2026-12-23): address of a personal account
 * A personal Outlook.com account's token does not carry its address, so it showed as `?` (also the sender when sending). The page now asks
   Outlook itself (`GetOwaUserConfiguration`), and falls back to the sender of the latest sent items when they are all the same.
-  Only a valid email address is accepted; otherwise it stays `?`. Work accounts make no extra call. Validated live on a personal account.
+  Only a valid email address is accepted; otherwise it stays `?`. Work accounts make no extra call. Validated live on a personal account,
+  which also tried drafting, changing an email and undoing it; sending and attachments from a personal account are not tried yet.
 
 ## 0.31.0 (2026-12-23): several Microsoft accounts (work and personal), no main account
 * Accounts are registered in `config.json` (`contas`) or with the new `outlook_accounts` tool (preview + your OK); each has its own browser

@@ -21,6 +21,8 @@
   | `skills.test.mjs`, `eras.test.mjs`, `extension.test.mjs` | Skills, both MCP protocols, frozen Outlook tabs |
   | `browser.test.mjs` | Browser mode: sign-in window, expired session, sharing between sessions, real pipe control |
   | `backup.test.mjs` | Incremental and resumed backup, check, schedule, self-test |
+  | `accounts.test.mjs`, `contas.test.mjs` | Several accounts: resolution rules, per-account browser and bridge routing, handles, state isolation, watcher, routines, migration, the `outlook_accounts` tool |
+  | `identity.test.mjs` | Address of a personal account (runs the real page scripts in a simulated window) |
 * **After changing code:** bump the version in `server/package.json`, `server/src/index.js` (`VERSION`) and
   `extension/manifest.json`; reconnect the agent (`/mcp`); in extension mode, reload the extension (↻) first.
 * `tools/report_senders_topics.py <export.jsonl>` produces a markdown report of senders and topics (`python -I`).

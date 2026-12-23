@@ -29,13 +29,20 @@ What protects your mailbox, and what does not.
   (`permanent: true`), which `outlook_undo` cannot revert. The `.eml` copy can be skipped (`copy: false`), only at your
   request; a permanent removal without copy cannot be recovered from here (an administrator can, for a limited time).
 * Group mailboxes are shared: changes there are visible to every member.
+* **Several accounts stay apart.** Each has its own browser profile and its own state folder, so sign-ins, undo journals and
+  logs never mix. With two or more accounts nothing is done on "the first" one: a call must name the account (or carry a
+  `#n` handle that already does), and a call mixing handles from different accounts is refused. A session pinned with
+  `OUTLOOK_WEB_MCP_ACCOUNT` (unattended routines use it) refuses the others.
+* Adding or removing an account needs a preview and your OK (`outlook_accounts`). The agent never types a password: you sign in,
+  in the window, with `outlook_login account=<id>`.
 
 ## Browser mode (default)
 
 * The server starts its own Edge with a separate profile and drives it through a private pipe: **no debugging port** is
   opened, so other programs cannot connect to it.
-* That profile (`~/.outlook-web-mcp/edge-profile`) keeps your sign-in, like any browser profile. Protect your Windows
-  account; delete the folder to sign out.
+* That profile (`~/.outlook-web-mcp/edge-profile`, or `accounts/<id>/edge-profile` with accounts) keeps your sign-in, like any
+  browser profile. Protect your Windows account; delete the folder to sign out. Removing an account from the list does not
+  delete its folder.
 * The browser opens only Outlook and the sign-in pages, and runs the same scripts the extension runs.
 * The sign-in window has **no address bar**: it starts at Outlook and appears when the MCP needs you to sign in. Do not
   type your password into a look-alike window you did not expect.

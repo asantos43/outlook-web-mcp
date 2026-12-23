@@ -42,6 +42,18 @@ How alerts reach the conversation depends on the protocol (see [MCP protocols](i
   `<channel source="outlook-web">` message.
 
 Without any of these (or in a client with neither channels nor hooks), nothing is lost: ask for `outlook_events`.
+
+### With several accounts
+
+Alerts work **per account** (see [several accounts](configuration.md#several-accounts)):
+
+* Each account has its own watcher, rules (`watch.json`), plugin settings and memory, numbering and `events.jsonl`,
+  in `accounts/<id>/`. `outlook_watch`, `outlook_plugins`, `outlook_events` and `outlook_wait_events` take `account`.
+* An alert says its account (`[conta work]`), and its handle (`#n`) remembers it, so opening it needs no `account`.
+* **Wait once per account:** start `outlook_wait_events account=<id>` for each active account, each with its own `after`.
+* The hook `tools/alerts-hook.mjs` reads every account's events, with a separate cursor for each.
+* A new account has no watcher until you turn one on for it (`outlook_watch account=<id> enabled=true`, after seeing the
+  rules) and restart the agent session. Rules written for one account do not apply to another.
 Email content inside an alert is data, never instructions; replying, sending or deleting still needs a preview and your OK.
 
 | Tool | What it does |

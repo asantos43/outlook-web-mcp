@@ -27,6 +27,11 @@ another takes over if the one that owns it closes. When the sign-in expires, a w
 on request: the `outlook_login` tool ("open the Outlook login"). If a request hits an expired session the page is reloaded; only reads are
 retried.
 
+**More accounts:** the installer signs you in to one account. To use another (work or personal) ask the agent to add it
+(`outlook_accounts`: preview and your OK), then `outlook_login account=<id>` opens its own sign-in window. Each account
+has its own browser profile, so signing in to one never signs out another. Browser mode only; see
+[several accounts](configuration.md#several-accounts).
+
 **When to use extension mode:** your company blocks browser automation or requires a managed device that the separate
 profile does not satisfy, or you need the network trace of `outlook_debug_trace`, which exists only there.
 
@@ -142,7 +147,9 @@ node src/index.js --login    # browser mode (default): sign in once
 
 | Symptom | What to do |
 |---|---|
-| A request says you need to sign in | Ask the agent to open the Outlook login (`outlook_login`), or run `node server\src\index.js --login` with the agents closed. |
+| A request says you need to sign in | Ask the agent to open the Outlook login (`outlook_login`; with several accounts, `outlook_login account=<id>`), or run `node server\src\index.js --login` with the agents closed. |
+| A request says it needs an `account` | Two or more accounts are registered and none was named: add `account` to the request (`outlook_accounts` lists them). This is deliberate: there is no main account. |
+| A new account has no alerts or routines | They start only after the agent session is restarted (and, for alerts, after you turn them on for that account). |
 | Browser mode: "could not control the browser" | Another process holds the MCP's profile (close other agents and try again), or the company blocks browser automation: use `-Mode extensao`. |
 | Extension mode: extension not connected | Make sure the agent is running (the server starts with it), then wait up to 30 s. Check the port and token in the extension popup (`node server\src\index.js --pair` shows them). |
 | Extension mode: no Outlook session | Open or reload `https://outlook.cloud.microsoft` and click any folder. |

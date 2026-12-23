@@ -13,6 +13,8 @@ It works **through Outlook on the web, with your own sign-in**, in the browser y
 * **Backup you can restore, groups included.** Your mailbox and your groups as ordinary `.eml` files, which can be updated
   daily on a schedule and put back into Outlook when you need them.
 * **Group mailboxes treated as first-class.** Search, organize, report, back up, restore and **send as the group**.
+* **Several accounts at once**, work and personal, each with its own sign-in, undo journal, alerts, backup and routines.
+  No account is "the main one": with two or more, the MCP never guesses which one you mean.
 * **It delivers finished work, not just search results:** a PDF report of what is open with the email threads, an
   accounts-payable package, verified backups and archives, spreadsheets.
 * **It reads what is inside:** scanned PDFs, Office files, spreadsheets and zips, not only the message text.
@@ -46,6 +48,15 @@ Everything works on your own mailbox and on your Microsoft 365 groups, from Clau
   filter, with a dry run first.
 * Delete to Deleted Items, or permanently after a preview.
 * **Undo** and a history of what was changed.
+
+### Several accounts → [details](docs/configuration.md#several-accounts)
+
+* Use a work (Microsoft 365) and a personal (Outlook.com) account side by side: ask *"summarize this morning in both"* and
+  the agent reads each one with its own `account`.
+* Add or remove an account by asking (`outlook_accounts`: preview and your OK first); you sign in once, in the window, per account.
+* Each account keeps its own state, so undo, sent log, signatures, local copy, backup, alerts and routines never mix. Alerts
+  and the daily summary run per account, and each alert says which account it came from.
+* An existing single-account setup moves into an account with one command (`tools/migrar-conta.mjs`), keeping its data.
 
 ### Open-items report → [details, with example images](docs/open-items-report.md)
 
@@ -127,6 +138,7 @@ If your company does not allow that, **extension mode** uses a browser extension
   something stops working. Microsoft's official API is the stable route and covers more of Microsoft 365.
 * It runs on your computer: **Windows** installer, a browser the server controls (or an extension loaded in developer
   mode), and an open agent session for alerts and scheduled backups.
+* Several accounts work in **browser mode** only. Personal accounts have no group mailboxes.
 * **Not covered:** Teams, SharePoint, OneDrive, tasks, inbox rules, automatic replies, and other people's free/busy times.
 * Check your company's policy before automating your session. See [security](docs/security.md).
 
@@ -170,6 +182,8 @@ Talk to the agent in plain language (English or Portuguese); it picks the tools.
 | *"The operations@ mailbox is full: what can go?"* or `/limpar-caixa operations@…` | `outlook_mailbox_usage` → you pick the groups → verified `.eml` copy (skip it if you prefer) → removal (reversible or permanent) only after your OK. |
 | *"Send an email to the supplier asking for the invoice"* | `outlook_create_draft`, then the `outlook_send_draft` preview; it goes out after your OK. |
 | *"Accept the invitation for Friday"* | `outlook_calendar_respond`: preview, then your OK. |
+| *"Add my personal account"* | `outlook_accounts` (preview, then your OK), then `outlook_login account=<id>`: you sign in in the window. |
+| *"Summarize this morning in both accounts"* | `outlook_search` once per account (`account: "work"`, `account: "home"`). |
 | *"Make a PDF of this conversation"* | `outlook_thread_to_pdf`. |
 | *"Reply as finance@ that we will pay on Monday"* | A reply draft with `from` set to the group, then the same preview and OK. |
 
@@ -185,7 +199,7 @@ Talk to the agent in plain language (English or Portuguese); it picks the tools.
 | [Open-items report](docs/open-items-report.md) | Conversations, the report with its email threads, updating it |
 | [Analysis](docs/analysis.md) | Attachments, bills, scams, large mailboxes |
 | [Calendar](docs/calendar.md) | Reading and writing the calendar |
-| [Configuration](docs/configuration.md) | Environment variables and local data |
+| [Configuration](docs/configuration.md) | Environment variables, several accounts, local data |
 | [Security](docs/security.md) | Safeguards and limits |
 | [Development](docs/development.md) | Tests, packaging, how Outlook on the web behaves |
 | [Alert plugin design](docs/desenho-plugins.md) | The plugin contract (in Portuguese) |

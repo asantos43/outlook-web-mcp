@@ -35,7 +35,7 @@ by SHA-256 in `~/.outlook-web-mcp/cache/`.
 
 | Tool | What it does |
 |---|---|
-| `outlook_sync` | Copies a period/folder to the local corpus (`~/.outlook-web-mcp/corpus/<mailbox>/`), in parallel and resumable. `content`: `meta`, `body` (default) or `mime` (original `.eml.gz` with attachments). |
+| `outlook_sync` | Copies a period/folder to the local corpus (`~/.outlook-web-mcp/corpus/<mailbox>/`, or `accounts/<id>/corpus/<mailbox>/` with accounts: each account has its own copy), in parallel and resumable. `content`: `meta`, `body` (default) or `mime` (original `.eml.gz` with attachments). |
 | `outlook_corpus` | Local queries with no browser: filters, regex `text`, `group_by` (from, domain, month, week, weekday, hour, folder, subject, conversation…), `ids_only`, `stats`, `clear`. |
 | `offline: true` | On `find_bills`, `scan_threats`, `package`, `explain`, `fixture`, `thread`, `eml_to_pdf`: runs only from the corpus. Online reads feed the corpus automatically. |
 | `outlook_result` | Reads a saved full result in parts: `path`, `where` (`valor>1000` amount, `fornecedor~corp` supplier matches, `de!~noreply` sender does not match, `risco?` has a risk, `nota!?` note is empty), `fields`, `sort`, `group_by` + `sum`, `distinct`, `format: "table"`. `list: true` lists saved results (last 300 kept). |
