@@ -3,6 +3,9 @@
 An MCP server that lets a coding agent (**Claude Code** or **OpenAI Codex**) **read, write and send** your Microsoft 365
 email and manage your calendar: your own mailbox and every group mailbox you are a member of.
 
+**Work (Microsoft 365) and personal (Outlook.com) accounts are both supported, and you can use several at once**, each with its own
+sign-in and its own data. See [several accounts](docs/configuration.md#several-accounts).
+
 It works **through Outlook on the web, with your own sign-in**, in the browser you already have.
 
 ## Why use it
@@ -144,8 +147,8 @@ If your company does not allow that, **extension mode** uses a browser extension
 
 ## Quick start
 
-Requirements: Windows 11 (no admin needed), Microsoft Edge or Google Chrome, a Microsoft 365 account with Outlook on the
-web, and Claude Code and/or Codex (the installer can install Claude Code if neither is present).
+Requirements: Windows 11 (no admin needed), Microsoft Edge or Google Chrome, a work or school Microsoft 365 account and/or a
+personal Outlook.com account (Outlook on the web), and Claude Code and/or Codex (the installer can install Claude Code if neither is present).
 
 1. Get the package `outlook-web-mcp-<version>.zip` (see [Building the package](docs/development.md#building-the-package)) and extract it.
 2. Double-click **`Instalar.cmd`**. It installs whatever is missing and registers the MCP in **every agent it finds**

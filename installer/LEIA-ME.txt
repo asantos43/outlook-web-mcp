@@ -2,10 +2,11 @@ OUTLOOK WEB MCP - INSTALAÇÃO (Windows 11)
 ==========================================
 
 O que é: deixa o Claude Code ou o Codex (OpenAI) ler, organizar, analisar e enviar os seus e-mails do Microsoft 365
-(a sua caixa e os grupos de que você participa), pelo Outlook na Web com o seu próprio login. Não precisa de aplicativo
+(a sua caixa e os grupos de que você participa), pelo Outlook na Web com o seu próprio login. Funciona com conta de
+trabalho (Microsoft 365) e com conta pessoal (Outlook.com), e dá para usar várias ao mesmo tempo. Não precisa de aplicativo
 no Azure nem de liberação do administrador, e a senha só é digitada na tela de login da Microsoft.
 
-Precisa de: Windows 11, Microsoft Edge (ou Chrome), conta Microsoft 365 com Outlook na Web, internet e o
+Precisa de: Windows 11, Microsoft Edge (ou Chrome), conta de trabalho (Microsoft 365) e/ou pessoal (Outlook.com) com Outlook na Web, internet e o
 Claude Code e/ou o Codex (se não tiver nenhum dos dois, o instalador oferece instalar o Claude Code).
 NÃO precisa de administrador: tudo fica na sua conta de usuário.
 
