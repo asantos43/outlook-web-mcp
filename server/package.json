@@ -11,7 +11,7 @@
   "scripts": {
     "start": "node src/index.js",
     "pair": "node src/index.js --pair",
-    "test": "node test/bridge.test.mjs && node test/phase2.test.mjs && node test/phase3.test.mjs && node test/phase4.test.mjs && node test/routines.test.mjs && node test/routine-text.test.mjs && node test/docs.test.mjs && node test/tools5.test.mjs && node test/dedupe.test.mjs && node test/quotes.test.mjs && node test/v6.test.mjs && node test/v7.test.mjs && node test/v8.test.mjs && node test/pdf.test.mjs && node test/v10.test.mjs && node test/v11.test.mjs && node test/calendar.test.mjs && node test/watch.test.mjs && node test/skills.test.mjs && node test/verify.test.mjs && node test/hooks.test.mjs && node test/eras.test.mjs && node test/plugins.test.mjs && node test/extension.test.mjs && node test/backup.test.mjs && node test/browser.test.mjs"
+    "test": "node test/bridge.test.mjs && node test/phase2.test.mjs && node test/phase3.test.mjs && node test/phase4.test.mjs && node test/routines.test.mjs && node test/routine-text.test.mjs && node test/docs.test.mjs && node test/tools5.test.mjs && node test/dedupe.test.mjs && node test/quotes.test.mjs && node test/v6.test.mjs && node test/v7.test.mjs && node test/v8.test.mjs && node test/pdf.test.mjs && node test/v10.test.mjs && node test/v11.test.mjs && node test/calendar.test.mjs && node test/watch.test.mjs && node test/skills.test.mjs && node test/verify.test.mjs && node test/hooks.test.mjs && node test/eras.test.mjs && node test/plugins.test.mjs && node test/extension.test.mjs && node test/backup.test.mjs && node test/browser.test.mjs && node test/accounts.test.mjs"
   },
   "engines": {
     "node": ">=20"
