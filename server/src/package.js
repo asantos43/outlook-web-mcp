@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import PostalMime from 'postal-mime';
 import { findBoletos } from './boleto.js';
 import { DIR } from './config.js';
+import { accountDir } from './accounts.js';
 import { analyzeFile, docText, htmlText, kindOf } from './docs.js';
 import { safeName, stamp, uniquePath } from './files.js';
 import { rel, writeCsvBr, writeXlsx, zipDir } from './report.js';
@@ -33,7 +34,7 @@ export async function buildPackage(bridge, a, report = () => {}) {
   const capped = ids.length > max; ids = ids.slice(0, max);
 
   const name = safeName(a.name || `pacote_${(a.mailbox || 'minha-caixa').split('@')[0]}`, 60);
-  const root = join(a.dir || join(DIR, 'packages'), `${name}_${stamp()}`);
+  const root = join(a.dir || join(accountDir(), 'packages'), `${name}_${stamp()}`);
   const emlDir = join(root, 'emails'), attDir = join(root, 'anexos');
   mkdirSync(emlDir, { recursive: true });
 

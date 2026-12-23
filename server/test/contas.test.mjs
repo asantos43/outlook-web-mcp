@@ -103,6 +103,26 @@ await t('apelidos: guardam a conta; conta e caixa voltam juntas; contas diferent
   assert.deepEqual(H.fromHandle(legado), { id: 'AAMkLEGADO' + 'D'.repeat(50), mailbox: undefined });
 });
 
+await t('estado separado por conta: diário de desfazer, marcas e resultados não se misturam', async () => {
+  const { journalAppend, journalRead } = await import('../src/ops.js');
+  const { setMarks, readMarks } = await import('../src/registry.js');
+  const { saveResult, loadResult, previousResult, resultKey } = await import('../src/results.js');
+  await withAccount('work', async () => { journalAppend({ op: 'mover', n: 1 }); setMarks(['k-work'], { status: 'pago' }); });
+  await withAccount('home', async () => { journalAppend({ op: 'lido', n: 2 }); });
+  assert.deepEqual(await withAccount('work', async () => journalRead().map((e) => e.n)), [1]);
+  assert.deepEqual(await withAccount('home', async () => journalRead().map((e) => e.n)), [2]);
+  assert.ok(Object.keys(await withAccount('work', async () => readMarks())).length >= 1);
+  assert.deepEqual(Object.keys(await withAccount('home', async () => readMarks())), [], 'marcas de uma conta não aparecem na outra');
+  assert.deepEqual(journalRead(), [], 'sem conta (modo antigo) é outra pasta');
+  // resultados: a comparação "desde a última execução" nunca cruza contas
+  const args = { q: 'x' };
+  assert.notEqual(await withAccount('work', async () => resultKey('outlook_find_bills', args)), await withAccount('home', async () => resultKey('outlook_find_bills', args)));
+  const idW = await withAccount('work', async () => saveResult('outlook_find_bills', args, { n: 1 }));
+  const idH = await withAccount('home', async () => saveResult('outlook_find_bills', args, { n: 2 }));
+  assert.equal(previousResult(loadResult(idH)), null, 'a execução da outra conta não é "a anterior"');
+  assert.notEqual(idW, idH);
+});
+
 await hub.stop();
 assert.ok(made.every((d) => d.stopped), 'parar a ponte para todos os navegadores');
 

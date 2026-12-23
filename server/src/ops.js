@@ -3,17 +3,17 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DIR } from './config.js';
+import { accountDir } from './accounts.js';
 
-const JOURNAL = join(DIR, 'journal.jsonl');
+// o diário de desfazer é de cada conta (accounts.js); sem contas, o de sempre
+const JOURNAL = () => join(accountDir(), 'journal.jsonl');
 
 export function journalAppend(entry) {
-  mkdirSync(DIR, { recursive: true });
-  appendFileSync(JOURNAL, JSON.stringify(entry) + '\n');
+  appendFileSync(JOURNAL(), JSON.stringify(entry) + '\n');
 }
 export function journalRead() {
-  if (!existsSync(JOURNAL)) return [];
-  return readFileSync(JOURNAL, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+  if (!existsSync(JOURNAL())) return [];
+  return readFileSync(JOURNAL(), 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
 }
 
 const uniq = (a) => [...new Set(a)];

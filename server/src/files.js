@@ -4,6 +4,7 @@ import { createWriteStream, existsSync, mkdirSync, readFileSync, statSync, write
 import { dirname, extname, join, resolve } from 'node:path';
 import { findBoletos } from './boleto.js';
 import { DIR } from './config.js';
+import { accountDir } from './accounts.js';
 import { analyzeFile, docText, summarize } from './docs.js';
 
 export { findPdftotext, pdftotext, htmlText } from './docs.js';
@@ -52,8 +53,8 @@ export async function saveAttachment(dir, att, { extract = true, maxChars = 1200
   return out;
 }
 
-export const defaultDownloadDir = () => join(DIR, 'downloads');
-export const defaultExportPath = (label) => join(DIR, 'exports', `${safeName(label, 60)}_${stamp()}.jsonl`);
+export const defaultDownloadDir = () => join(accountDir(), 'downloads');
+export const defaultExportPath = (label) => join(accountDir(), 'exports', `${safeName(label, 60)}_${stamp()}.jsonl`);
 
 export function openJsonl(path) {
   const p = resolve(path);

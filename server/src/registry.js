@@ -5,9 +5,9 @@
 //   boleto com conta de beneficiário diferente da habitual vira alerta (golpe do boleto adulterado).
 import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
-import { DIR } from './config.js';
+import { accountDir } from './accounts.js';
 
-const RDIR = () => join(process.env.OUTLOOK_WEB_MCP_HOME || DIR, 'registry');
+const RDIR = () => join(accountDir(), 'registry');   // marcas, fornecedores e remetentes de confiança: por conta
 const read = (name, dflt) => { try { return JSON.parse(readFileSync(join(RDIR(), name), 'utf8')); } catch { return dflt; } };
 const write = (name, data) => {
   mkdirSync(RDIR(), { recursive: true });

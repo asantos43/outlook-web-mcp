@@ -1,21 +1,21 @@
 // Assinaturas por remetente (o próprio usuário e cada grupo), guardadas só neste computador.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import PostalMime from 'postal-mime';
-import { DIR } from './config.js';
+import { accountDir } from './accounts.js';
 import { htmlToText, textToHtml } from './compose.js';
 import { extractSignature, replaceInHtml, splitDraft, textLines } from './html.js';
 import { safeName } from './files.js';
 
-const FILE = join(DIR, 'signatures.json');
-const HISTORY = join(DIR, 'signatures-history.json');   // versões anteriores, para desfazer
+const FILE = () => join(accountDir(), 'signatures.json');   // assinaturas: uma coleção por conta
+const HISTORY = () => join(accountDir(), 'signatures-history.json');   // versões anteriores, para desfazer
 const KEEP = 5;
 const MAX = 2 * 1024 * 1024;
-const readAll = () => { try { return JSON.parse(readFileSync(FILE, 'utf8')); } catch { return {}; } };
-const writeAll = (all) => { mkdirSync(DIR, { recursive: true }); writeFileSync(FILE, JSON.stringify(all)); };
-const readHistory = () => { try { return JSON.parse(readFileSync(HISTORY, 'utf8')); } catch { return {}; } };
-const writeHistory = (h) => { mkdirSync(DIR, { recursive: true }); writeFileSync(HISTORY, JSON.stringify(h)); };
+const readAll = () => { try { return JSON.parse(readFileSync(FILE(), 'utf8')); } catch { return {}; } };
+const writeAll = (all) => { mkdirSync(dirname(FILE()), { recursive: true }); writeFileSync(FILE(), JSON.stringify(all)); };
+const readHistory = () => { try { return JSON.parse(readFileSync(HISTORY(), 'utf8')); } catch { return {}; } };
+const writeHistory = (h) => { mkdirSync(dirname(HISTORY()), { recursive: true }); writeFileSync(HISTORY(), JSON.stringify(h)); };
 function remember(address, entry) {
   const h = readHistory();
   h[address] = [entry, ...(h[address] || [])].slice(0, KEEP);

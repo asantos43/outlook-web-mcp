@@ -12,6 +12,7 @@ import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import PostalMime from 'postal-mime';
 import { extractArchive, listArchive, plan } from './archive.js';
 import { DIR } from './config.js';
+import { accountDir } from './accounts.js';
 import { safeName, stamp } from './files.js';
 import { applyAction, journalAppend } from './ops.js';
 import { zipDir } from './report.js';
@@ -25,7 +26,7 @@ const newToken = (data, min = 30) => {
   pending.set(t, { ...data, expires: Date.now() + min * 60000 });
   return t;
 };
-const audit = (file, obj) => { mkdirSync(DIR, { recursive: true }); appendFileSync(file, JSON.stringify(obj) + '\n'); };
+const audit = (file, obj) => { mkdirSync(dirname(file), { recursive: true }); appendFileSync(file, JSON.stringify(obj) + '\n'); };
 const takeToken = (t, kind) => {
   const p = pending.get(t);
   if (!p || p.expires < Date.now() || p.kind !== kind) throw new Error('confirm_token inválido ou expirado: rode a etapa anterior de novo');
@@ -87,7 +88,7 @@ export async function archiveMail(bridge, a, report = () => {}) {
   if (a.copy === false) return withoutCopy(a, rows, by_group);
 
   const label = safeName(a.name || `arquivo_${(a.mailbox || 'minha-caixa').split('@')[0]}${a.until ? `_ate_${a.until}` : ''}`, 60);
-  const root = join(a.dir || join(DIR, 'archives'), `${label}_${stamp()}`);
+  const root = join(a.dir || join(accountDir(), 'archives'), `${label}_${stamp()}`);
   mkdirSync(root, { recursive: true });
   const lines = [], errors = [], dirCase = new Map();
   let bytes = 0;
@@ -237,7 +238,7 @@ async function deleteArchived(bridge, p, report) {
     errors.push(...bad);
     if (bad.length) break;
   }
-  audit(join(DIR, 'deleted.jsonl'), { at: new Date().toISOString(), mailbox: p.mailbox, permanent: true, count: done, archive: p.zip });
+  audit(join(accountDir(), 'deleted.jsonl'), { at: new Date().toISOString(), mailbox: p.mailbox, permanent: true, count: done, archive: p.zip });
   return { deleted_permanently: done, of: p.ids.length, archive: p.zip || undefined, errors: errors.length ? errors.slice(0, 20) : undefined,
     note: errors.length ? `Parou no primeiro erro, sem tentar de novo. Para ver o que sobrou e continuar (com novo OK): ${p.zip ? 'from_archive + permanent' : 'a mesma seleção com copy=false + permanent'}.`
       : 'Excluídos em definitivo. O tamanho da caixa pode levar um tempo para atualizar no Outlook.' };
@@ -272,7 +273,7 @@ async function gather(source) {
   if (list.encrypted) throw new Error('arquivo protegido por senha: extraia manualmente e passe a pasta');
   const pl = plan(list);
   if (pl.refuse) throw new Error(`não extraído: ${pl.refuse}`);
-  const dest = join(DIR, 'restore', `${safeName(basename(source, extname(source)), 50)}_${sha(source + st.mtimeMs).slice(0, 8)}`);
+  const dest = join(accountDir(), 'restore', `${safeName(basename(source, extname(source)), 50)}_${sha(source + st.mtimeMs).slice(0, 8)}`);
   if (!existsSync(dest)) { const x = await extractArchive(source, dest, list, pl.skip); if (x.error) throw new Error(x.error); }
   const f = walkEml(dest);
   return { root: dest, files: f, manifests: f.manifests || [] };

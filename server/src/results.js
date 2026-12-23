@@ -3,13 +3,15 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, unlinkSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { DIR } from './config.js';
+import { currentAccount } from './accounts.js';
 
 const RDIR = () => join(process.env.OUTLOOK_WEB_MCP_HOME || DIR, 'results');
 const KEEP = 300;   // guarda os últimos N resultados
 
 // argumentos que não mudam "o que" foi pedido (para achar a execução anterior equivalente)
 const VOLATILE = new Set(['detail', 'package', 'package_dir', 'zip', 'xlsx', 'dir', 'confirm_token', 'offline', 'source', 'budget']);
-export const resultKey = (tool, args = {}) => `${tool}|${JSON.stringify(Object.keys(args).filter((k) => !VOLATILE.has(k) && !k.startsWith('_') && args[k] != null).sort().map((k) => [k, args[k]]))}`;
+// a conta entra na chave: a comparação com a execução anterior nunca cruza contas (a pasta de resultados é única)
+export const resultKey = (tool, args = {}) => `${tool}${currentAccount() ? `@${currentAccount()}` : ''}|${JSON.stringify(Object.keys(args).filter((k) => !VOLATILE.has(k) && !k.startsWith('_') && args[k] != null).sort().map((k) => [k, args[k]]))}`;
 
 function nextId() {
   const d = RDIR();

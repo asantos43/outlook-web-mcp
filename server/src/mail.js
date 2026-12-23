@@ -1,8 +1,8 @@
 // Fase 4: rascunhos, envio (prévia + token) e exclusão.
 import { randomBytes } from 'node:crypto';
 import { appendFileSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { DIR } from './config.js';
+import { dirname, join } from 'node:path';
+import { accountDir } from './accounts.js';
 import { buildMime, fileAttachments, parseAddr, quoteOriginal, textToHtml } from './compose.js';
 import { applyAction } from './ops.js';
 import { cidsOf, getSignature } from './signature.js';
@@ -10,8 +10,8 @@ import { signatureBlock, splitDraft, swapSignature } from './html.js';
 import { reportHtml, reportRecipients, conversationsAttachment } from './selfmail.js';
 const TZ = 'America/Sao_Paulo';
 
-const SENT_LOG = join(DIR, 'sent.jsonl');
-const audit = (file, obj) => { mkdirSync(DIR, { recursive: true }); appendFileSync(file, JSON.stringify(obj) + '\n'); };
+const SENT_LOG = () => join(accountDir(), 'sent.jsonl');   // registro de envios: um por conta
+const audit = (file, obj) => { mkdirSync(dirname(file), { recursive: true }); appendFileSync(file, JSON.stringify(obj) + '\n'); };
 const domainOf = (s) => { const m = /@([^>\s]+)>?\s*$/.exec(s || ''); return m ? m[1].toLowerCase() : ''; };
 
 async function me(bridge) { return (await bridge.request('status', {}, 15000)).account; }
@@ -207,7 +207,7 @@ export async function sendDraft(bridge, a) {
   }
   // O OWA pode responder "sucesso" sem enviar: confirma de fato (saiu de Rascunhos e apareceu em Itens Enviados).
   const confirmed = await confirmSent(bridge, a.draft_id, m);
-  audit(SENT_LOG, { at: new Date().toISOString(), from, by: as ? account : undefined, to: m.to, cc: m.cc, bcc: m.bcc, subject: m.subject, attachments: pv.attachments, confirmed });
+  audit(SENT_LOG(), { at: new Date().toISOString(), from, by: as ? account : undefined, to: m.to, cc: m.cc, bcc: m.bcc, subject: m.subject, attachments: pv.attachments, confirmed });
   if (!confirmed) {
     return { sent: false, status: 'não confirmado', from, subject: m.subject,
       warning: 'O Outlook aceitou o pedido, mas em ~45 s o e-mail não saiu de Rascunhos nem apareceu em Itens Enviados. NÃO tente de novo automaticamente: confira no Outlook.' };
@@ -236,7 +236,7 @@ export async function sendToMe(bridge, a) {
   try { await bridge.request('send_item', { id: d.id, change_key: m.change_key }, 120000); }
   catch (e) { throw new Error(`${e.message}. NÃO tente de novo automaticamente: confira em Itens Enviados se saiu.`); }
   const confirmed = await confirmSent(bridge, d.id, m);
-  audit(SENT_LOG, { at: new Date().toISOString(), from: account, to: m.to, subject: m.subject, to_self: true, recipients: to.length, pdf: pdf?.info.conversas, confirmed });
+  audit(SENT_LOG(), { at: new Date().toISOString(), from: account, to: m.to, subject: m.subject, to_self: true, recipients: to.length, pdf: pdf?.info.conversas, confirmed });
   return confirmed ? { sent: true, to: to.length === 1 ? to[0] : to, subject: m.subject, pdf: pdf?.info }
     : { sent: false, status: 'não confirmado', subject: m.subject, warning: 'NÃO tente de novo automaticamente: confira no Outlook.' };
 }
@@ -265,6 +265,6 @@ export async function deleteMessages(bridge, a) {
   pendingDelete.delete(a.confirm_token);
   const r = await bridge.request('soft_delete', { mailbox: p.mailbox, ids: p.ids }, 300000);
   const errors = r.filter((x) => x.error);
-  audit(join(DIR, 'deleted.jsonl'), { at: new Date().toISOString(), mailbox: p.mailbox, permanent: true, count: r.length - errors.length });
+  audit(join(accountDir(), 'deleted.jsonl'), { at: new Date().toISOString(), mailbox: p.mailbox, permanent: true, count: r.length - errors.length });
   return { deleted_permanently: r.length - errors.length, errors: errors.length ? errors.slice(0, 20) : undefined };
 }

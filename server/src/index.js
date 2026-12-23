@@ -35,7 +35,7 @@ import { headerRisk, onlyEncryptedRisk, relaxEncryptedRisk, senderTrust } from '
 import { archiveMail, restoreMail } from './mailarchive.js';
 import { mailboxUsage, walkIndex } from './usage.js';
 import { resolveArgs, shortenIds, toHandle, fromHandle } from './handles.js';
-import { listAccounts, resolveAccount, withAccount } from './accounts.js';
+import { accountDir, listAccounts, resolveAccount, withAccount } from './accounts.js';
 import { saveResult, loadResult, previousResult, diffResults, queryResult, listResults, compact, asTable } from './results.js';
 import { CachingBridge, syncCorpus, corpusQuery, corpusStats, corpusClear } from './corpus.js';
 import { explainMessage, saveFixture, checkFixtures, listFixtures, fixturesDir } from './analyze.js';
@@ -770,7 +770,7 @@ server.registerTool('outlook_find_bills', {
     const r = await findBills(pick(a), a, progress(extra));
     if (root) r.pacote = await buildBillsPackage(r, root, { zip: a.zip !== false });
     if (a.xlsx && r.boletos) {
-      const out = join(DIR, 'reports', `boletos_${stamp()}.xlsx`);
+      const out = join(accountDir(), 'reports', `boletos_${stamp()}.xlsx`);
       const x = await writeXlsx({ sheets: [
         { name: 'Boletos', columns: [{ title: 'Situação' }, { title: 'Vencimento', type: 'date' }, { title: 'Valor', type: 'money' }, { title: 'Banco' },
           { title: 'Remetente', width: 40 }, { title: 'Assunto', width: 60 }, { title: 'Linha digitável', width: 56 }, { title: 'Arquivo', width: 50 }, { title: 'Risco', width: 60 }],

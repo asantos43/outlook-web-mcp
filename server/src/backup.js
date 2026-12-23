@@ -4,10 +4,10 @@
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { DIR } from './config.js';
+import { accountDir } from './accounts.js';
 import { safeName } from './files.js';
 
-const CONFIG = () => join(DIR, 'backup.json');
+const CONFIG = () => join(accountDir(), 'backup.json');   // agenda e pasta do backup: por conta
 const MARGIN_MS = 7 * 86400000;      // cada execução relista a última semana antes da anterior
 const FULL_EVERY_MS = 30 * 86400000; // e, de mês em mês, tudo (pega o que foi movido ou importado com data antiga)
 const PARALLEL = 3;
@@ -52,7 +52,7 @@ function writeEml(dir, address, row, folder, buf, key) {
   return line;
 }
 
-const rootOf = (cfg, dir) => dir || cfg.dir || join(DIR, 'backups');
+const rootOf = (cfg, dir) => dir || cfg.dir || join(accountDir(), 'backups');
 const dirOf = (root, address) => join(root, safeName(address, 80).toLowerCase());
 
 // "eu", endereços de grupo ou "todas" → [{ address, mailbox (null = do usuário) }]
