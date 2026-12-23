@@ -28,6 +28,9 @@ It works **through Outlook on the web, with your own sign-in**, in the browser y
 * **Your files stay with you.** The server runs on your computer, with no service of ours in between. (What the agent reads
   does go to your agent's model provider.)
 * **Built for big mailboxes**, with compact answers and a local copy for analyzing thousands of emails.
+* **Current MCP protocol, and the previous one too.** Built on the MCP SDK v2: it speaks the **2026-07-28 protocol** (with the
+  Skills extension, so the server delivers its own skills to the client) and, from the same server, the 2025-11-25 one, so
+  Claude Code and Codex each get what their version supports. See [MCP protocols](docs/installation.md#mcp-protocols).
 
 ## Features
 
@@ -121,7 +124,7 @@ Everything works on your own mailbox and on your Microsoft 365 groups, from Clau
 ## How it works
 
 ```
-Claude Code / Codex ──stdio──► MCP server (server/, Node ≥ 20)
+Claude Code / Codex ──stdio──► MCP server (server/, Node ≥ 20; MCP SDK v2, protocols 2026-07-28 and 2025-11-25)
                                  │  private pipe, no open port
                                  ▼
                         Hidden Edge with its own profile ──► Outlook on the web
