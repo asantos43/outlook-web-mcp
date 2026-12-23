@@ -17,8 +17,8 @@ const ASK = 'Entre na sua conta na janela do Edge que o MCP abriu (responda "Sim
 const HOW = 'Para abrir a janela de login, use a ferramenta outlook_login.';
 
 export class BrowserDriver {
-  constructor({ launch = launchEdge, profile = PROFILE(), log = () => {}, times = {} } = {}) {
-    Object.assign(this, { launch, profile, log, t: { ...TIMES, ...times } });
+  constructor({ launch = launchEdge, profile = PROFILE(), log = () => {}, times = {}, url } = {}) {
+    Object.assign(this, { launch, profile, log, url, t: { ...TIMES, ...times } });   // url: onde abrir (conta pessoal ≠ corporativa)
     this.session = null;       // navegador oculto em uso
     this.starting = null;
     this.window = null;        // janela de login aberta
@@ -84,7 +84,7 @@ export class BrowserDriver {
     let s;
     // o Edge às vezes sai ao abrir (perfil ainda ocupado, atualização): visto ao vivo por alguns segundos
     for (const pause of [2, 5, 10, 0]) {
-      try { s = await this.launch({ profile: this.profile, visible }); break; }
+      try { s = await this.launch({ profile: this.profile, visible, ...(this.url ? { url: this.url } : {}) }); break; }
       catch (e) { if (!pause) throw e; this.log('o navegador não abriu, tentando de novo:', e.message); await wait(this.t.tick * pause); }
     }
     s.onExit(() => { if (this.session === s) this.session = null; });

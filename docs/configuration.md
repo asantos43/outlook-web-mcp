@@ -15,7 +15,8 @@ paths of portable dependencies automatically.
 | `OUTLOOK_WEB_MCP_MODE` | from `config.json`, else `navegador` | `navegador` or `extensao`, overriding the saved mode. |
 | `OUTLOOK_WEB_MCP_REPORT_TO` | the account in use | The addresses `outlook_send_to_me` writes to: one or several separated by commas, up to 25. Set by `rotina.ps1 -Para` or `/rotinas para`. |
 | `OUTLOOK_WEB_MCP_TOOLS` | all tools | Comma-separated list: only these tools exist (used by unattended routines). |
-| `OUTLOOK_WEB_MCP_PROFILE` | `<data folder>/edge-profile` | Browser profile used in browser mode. |
+| `OUTLOOK_WEB_MCP_PROFILE` | `<data folder>/edge-profile` | Browser profile used in browser mode (with no accounts registered). |
+| `OUTLOOK_WEB_MCP_ACCOUNT` | none | Pins the session to one registered account (see [Several accounts](#several-accounts)). Used by unattended routines. |
 | `OUTLOOK_WEB_MCP_PORT` | `47321` | Port shared by the agent sessions (in extension mode, it must match the extension popup). |
 | `OUTLOOK_WEB_MCP_PDFTOTEXT` | auto-detected | Path to `pdftotext.exe`. |
 | `OUTLOOK_WEB_MCP_PYTHON` | auto-detected | Python for spreadsheets, zips and file checks (standard library only). |
@@ -28,6 +29,30 @@ paths of portable dependencies automatically.
 | `OUTLOOK_WEB_MCP_MPCMDRUN` | auto-detected | Microsoft Defender command line. |
 | `OUTLOOK_WEB_MCP_OWN_DOMAINS` | learned | Your company's domains (comma-separated), for "uses your company name" checks. |
 | `OUTLOOK_WEB_MCP_SEND_CONFIRM_MS` | `5000` | How long to wait for a sent email to show up in Sent Items. |
+
+## Several accounts
+
+Browser mode can serve several Microsoft accounts at once, work or school (Microsoft 365) and personal (Outlook.com).
+There is **no main account**: every account has the same support.
+
+Register them in `config.json` (the `contas` list):
+
+```json
+{ "contas": [ { "id": "work" }, { "id": "home", "tipo": "pessoal" } ] }
+```
+
+* `id`: lowercase letters, digits, `-` and `_` (up to 32). `tipo`: `corp` (default) or `pessoal`. `perfil`: optional
+  browser profile folder; the default is `accounts/<id>/edge-profile`. Each account has its own profile, so sign-ins never mix.
+* With **no** account registered, the server works as before (one implicit account).
+* With **one** account, it is used without being named. With **two or more**, every tool that talks to a mailbox needs
+  `account`, unless the email's `#n` handle already says which account it came from (handles are unique across
+  accounts and remember theirs). Naming nothing is an error that lists the accounts: the server never picks "the first".
+* A call that mixes handles from different accounts is refused.
+* `OUTLOOK_WEB_MCP_ACCOUNT=<id>` pins a session to one account: the others are refused. Unattended routines use it to see
+  only their own account.
+* Each account keeps its own local mail copy (`accounts/<id>/corpus`). Several accounts only work in browser mode.
+* Personal accounts use the same Outlook calls as work accounts. Group mailboxes do not exist there (`outlook_list_mailboxes`
+  reports that in `groups_error`).
 
 ## Local data (`~/.outlook-web-mcp/`)
 

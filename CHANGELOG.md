@@ -2,6 +2,14 @@
 
 Newest first. "Validated live" means tested against the real Outlook on the web, not only the simulated test suite.
 
+## Unreleased: several Microsoft accounts (work and personal), no main account
+* Accounts are registered in `config.json` (`contas`); each has its own browser profile and its own local mail copy.
+  Every tool that talks to a mailbox takes `account`; with two or more accounts it is required (or implied by the email's
+  `#n` handle, or by `OUTLOOK_WEB_MCP_ACCOUNT` for a pinned session). See [configuration](docs/configuration.md#several-accounts).
+* Personal accounts (Outlook.com) work with the same page scripts: the token hook now accepts the `MSAuth1.0` scheme
+  and `outlook.live.com` is an Outlook host. Tried live (read only): status, folders, search, calendar.
+* Not done yet: per-account state for undo, signatures, sent log, alerts, routines and backup; writes on a personal account.
+
 ## 0.30.0 (2026-12-10): manage signatures in the MCP
 * The MCP is where a signature is kept and changed; Outlook gets a copy when it changes.
 * `outlook_signature acao="trocar"`: replaces pieces of the saved signature (phone, address, role) keeping formatting,

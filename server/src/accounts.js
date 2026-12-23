@@ -9,6 +9,10 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DIR, loadConfig } from './config.js';
 
+const base = () => process.env.OUTLOOK_WEB_MCP_HOME || DIR;
+// Endereço em que o navegador do MCP abre o Outlook, por tipo de conta.
+export const START_URL = { corp: 'https://outlook.cloud.microsoft/mail/', pessoal: 'https://outlook.live.com/mail/' };
+
 export const KINDS = ['corp', 'pessoal'];
 const ID = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 const als = new AsyncLocalStorage();
@@ -25,7 +29,7 @@ export function listAccounts(cfg = loadConfig()) {
     seen.add(c.id);
     const tipo = c.tipo || 'corp';
     if (!KINDS.includes(tipo)) throw new Error(`tipo de conta desconhecido (${c.id}): ${tipo} (use ${KINDS.join(' ou ')})`);
-    return { id: c.id, tipo, perfil: c.perfil || join(DIR, 'accounts', c.id, 'edge-profile') };
+    return { id: c.id, tipo, perfil: c.perfil || join(base(), 'accounts', c.id, 'edge-profile'), url: START_URL[tipo] };
   });
 }
 
@@ -62,9 +66,9 @@ export const inAccountContext = () => als.getStore() !== undefined;
 
 // Pasta do estado da conta (apelidos, desfazer, corpus, vigia, assinaturas, backup...). Sem conta (modo antigo): a raiz.
 export function accountDir(id = currentAccount()) {
-  if (!id) return DIR;
+  if (!id) return base();
   if (!isValidId(id)) throw new Error(`id de conta inválido: ${id}`);
-  const dir = join(DIR, 'accounts', id);
+  const dir = join(base(), 'accounts', id);
   mkdirSync(dir, { recursive: true });
   return dir;
 }

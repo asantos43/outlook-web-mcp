@@ -3,13 +3,14 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { DIR } from './config.js';
+import { currentAccount } from './accounts.js';
 
 const FILE = () => join(process.env.OUTLOOK_WEB_MCP_HOME || DIR, 'handles.json');
 let state = null, dirty = false, timer = null;
 
 function load() {
   if (state) return state;
-  state = { next: 1, items: [] };   // items[n] = [id, mailbox|null]
+  state = { next: 1, items: [] };   // items[n] = [id, mailbox|null, conta|null]; os números são únicos entre contas
   try { if (existsSync(FILE())) state = JSON.parse(readFileSync(FILE(), 'utf8')); } catch { /* recomeça */ }
   state.byId = new Map();
   state.items.forEach((x, n) => { if (x) state.byId.set(x[0], n); });
@@ -35,16 +36,23 @@ process.on('exit', flushHandles);
 const LONG = (s) => typeof s === 'string' && s.length >= 40 && /^[A-Za-z0-9+/=_-]+$/.test(s);
 
 // id longo → "#n" (cria se não existir). mailbox: caixa onde o e-mail está (null = a do usuário).
+// A conta é a da chamada em curso (accounts.js): o apelido guarda de qual conta é o e-mail.
 export function toHandle(id, mailbox) {
   if (!LONG(id)) return id;
   const s = load();
+  const conta = currentAccount();
   let n = s.byId.get(id);
   if (n == null) {
     n = s.next++;
-    s.items[n] = [id, mailbox || null];
+    s.items[n] = [id, mailbox || null, conta || null];
     s.byId.set(id, n);
     save();
-  } else if (mailbox && !s.items[n][1]) { s.items[n][1] = mailbox; save(); }
+  } else {
+    let changed = false;
+    if (mailbox && !s.items[n][1]) { s.items[n][1] = mailbox; changed = true; }
+    if (conta && !s.items[n][2]) { s.items[n][2] = conta; changed = true; }
+    if (changed) save();
+  }
   return `#${n}`;
 }
 
@@ -58,7 +66,7 @@ export function fromHandle(v) {
   if (!m || !v.trim().startsWith('#')) return LONG(v) ? { id: v } : null;
   const x = load().items[Number(m[1])];
   if (!x) throw new Error(`apelido desconhecido: ${v} (use um id ou um apelido devolvido por uma ferramenta)`);
-  return { id: x[0], mailbox: x[1] || undefined };
+  return { id: x[0], mailbox: x[1] || undefined, ...(x[2] ? { account: x[2] } : {}) };
 }
 
 // Argumentos das ferramentas: troca apelidos pelos ids e completa a caixa quando ela não foi informada.
@@ -67,12 +75,16 @@ export function resolveArgs(a) {
   if (!a || typeof a !== 'object') return a;
   const out = { ...a };
   let mb;
+  const accounts = new Set();
   for (const k of ID_KEYS) {
     if (!isHandle(out[k])) continue;
-    const h = fromHandle(out[k]); out[k] = h.id; mb ??= h.mailbox;
+    const h = fromHandle(out[k]); out[k] = h.id; mb ??= h.mailbox; if (h.account) accounts.add(h.account);
   }
-  if (Array.isArray(out.ids)) out.ids = out.ids.map((v) => { if (!isHandle(v)) return v; const h = fromHandle(v); mb ??= h.mailbox; return h.id; });
-  if (Array.isArray(out.items)) out.items = out.items.map((v) => { if (!isHandle(v)) return v; return fromHandle(v).id; });
+  if (Array.isArray(out.ids)) out.ids = out.ids.map((v) => { if (!isHandle(v)) return v; const h = fromHandle(v); mb ??= h.mailbox; if (h.account) accounts.add(h.account); return h.id; });
+  if (Array.isArray(out.items)) out.items = out.items.map((v) => { if (!isHandle(v)) return v; const h = fromHandle(v); if (h.account) accounts.add(h.account); return h.id; });
+  // e-mails de contas diferentes numa mesma chamada: recusa (nada é misturado entre contas)
+  if (accounts.size > 1) throw new Error(`os apelidos são de contas diferentes (${[...accounts].join(', ')}): faça uma chamada por conta`);
+  if (accounts.size === 1) out._account_from_handle = [...accounts][0];
   // o grupo do e-mail vale só se a ferramenta tem "mailbox" e o usuário não escolheu outra
   if (mb && out.mailbox == null && !out.source_mailbox) out._mailbox_from_handle = mb;
   return out;

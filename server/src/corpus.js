@@ -8,22 +8,22 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync, renameSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { join } from 'node:path';
-import { DIR } from './config.js';
+import { accountDir } from './accounts.js';
 import { safeName } from './files.js';
 
-const ROOT = () => join(process.env.OUTLOOK_WEB_MCP_HOME || DIR, 'corpus');
+const ROOT = () => join(accountDir(), 'corpus');   // uma pasta por conta (accounts.js); sem contas, a de sempre
 const mbKey = (mb) => safeName(String(mb || 'me').toLowerCase(), 80);
 const hash = (id) => createHash('sha1').update(String(id)).digest('hex').slice(0, 24);
 const BODY_MAX = 50000;
 
 // ---------------------------------------------------------------- armazenamento
-const boxes = new Map();   // mbKey -> { dir, rows: Map(id -> row), lines }
+const boxes = new Map();   // pasta da caixa (inclui a conta) -> { dir, rows: Map(id -> row), lines }
 
 function box(mb) {
   const k = mbKey(mb);
-  let b = boxes.get(k);
-  if (b) return b;
   const dir = join(ROOT(), k);
+  let b = boxes.get(dir);
+  if (b) return b;
   b = { dir, mailbox: mb || null, rows: new Map(), lines: 0 };
   const f = join(dir, 'index.jsonl');
   if (existsSync(f)) {
@@ -33,7 +33,7 @@ function box(mb) {
     }
     if (b.lines > b.rows.size * 1.5 + 100) compactIndex(b);
   }
-  boxes.set(k, b);
+  boxes.set(dir, b);
   return b;
 }
 function compactIndex(b) {
@@ -374,7 +374,7 @@ export function corpusStats() {
 export function corpusClear(mb) {
   const b = box(mb);
   rmSync(b.dir, { recursive: true, force: true });
-  boxes.delete(mbKey(mb));
+  boxes.delete(b.dir);
   return { apagado: b.dir };
 }
 

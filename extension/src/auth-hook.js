@@ -16,7 +16,7 @@
   };
   window.__owmAuths = window.__owmAuths || {};
   const store = (auth, sid, ver) => {
-    if (!auth || !/^bearer /i.test(auth)) return;
+    if (!auth || !/^(bearer|msauth1\.0) /i.test(auth)) return;   // MSAuth1.0: conta pessoal (Outlook.com), token que não é JWT
     const acct = accountOf(auth);
     const prev = window.__owmAuths[acct] || {};
     const a = { account: acct, authorization: auth, sessionId: sid || prev.sessionId, clientVersion: ver || prev.clientVersion, at: Date.now() };

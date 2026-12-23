@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { findBrowser } from './pdf.js';
 
 export const OUTLOOK_URL = 'https://outlook.cloud.microsoft/mail/';
-const OUTLOOK_HOSTS = ['outlook.cloud.microsoft', 'outlook.office.com', 'outlook.office365.com'];
+const OUTLOOK_HOSTS = ['outlook.cloud.microsoft', 'outlook.office.com', 'outlook.office365.com', 'outlook.live.com'];
 export const isOutlookHost = (h) => OUTLOOK_HOSTS.includes(h);
 
 const SCRIPTS = fileURLToPath(new URL('../../extension/src/', import.meta.url));

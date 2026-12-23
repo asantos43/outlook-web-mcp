@@ -35,6 +35,7 @@ import { headerRisk, onlyEncryptedRisk, relaxEncryptedRisk, senderTrust } from '
 import { archiveMail, restoreMail } from './mailarchive.js';
 import { mailboxUsage, walkIndex } from './usage.js';
 import { resolveArgs, shortenIds, toHandle, fromHandle } from './handles.js';
+import { listAccounts, resolveAccount, withAccount } from './accounts.js';
 import { saveResult, loadResult, previousResult, diffResults, queryResult, listResults, compact, asTable } from './results.js';
 import { CachingBridge, syncCorpus, corpusQuery, corpusStats, corpusClear } from './corpus.js';
 import { explainMessage, saveFixture, checkFixtures, listFixtures, fixturesDir } from './analyze.js';
@@ -171,6 +172,12 @@ const EXEMPT = new Set(['outlook_status', 'outlook_get_message', 'outlook_read_a
   'outlook_calendar_create', 'outlook_calendar_update', 'outlook_calendar_delete', 'outlook_calendar_respond', 'outlook_wait_events']);
 const ANALYSIS = new Set(['outlook_find_bills', 'outlook_scan_threats', 'outlook_corpus', 'outlook_export_index', 'outlook_mailbox_usage']);
 const SUMMARIZE = {};                   // tool -> (data) => versão compacta específica
+// Ferramentas que não falam com uma conta (arquivos locais, estado global): não pedem `account`. Todas as outras o aceitam
+// e, havendo mais de uma conta cadastrada, exigem (não existe conta principal; ver accounts.js).
+const NO_ACCOUNT = new Set(['outlook_status', 'outlook_watch', 'outlook_plugins', 'outlook_wait_events', 'outlook_events', 'outlook_routines',
+  'outlook_read_attachment', 'outlook_result', 'outlook_result_diff', 'outlook_check_files', 'outlook_fixture', 'outlook_eml_to_pdf', 'outlook_mark']);
+const ACCOUNT_ARG = z.string().optional()
+  .describe('Conta Microsoft (id cadastrado). Obrigatória quando há mais de uma conta, a menos que o apelido #n do e-mail já diga qual. Veja outlook_status.');
 
 const register = server.registerTool.bind(server);
 // sessões sem ninguém olhando (rotinas) pedem só algumas ferramentas: as outras nem existem nessa sessão
@@ -179,16 +186,27 @@ server.registerTool = (name, def, handler) => {
   if (ONLY.length && !ONLY.includes(name)) return undefined;
   const shape = def.inputSchema || {};
   const hasMailbox = 'mailbox' in shape;
+  const needsAccount = !NO_ACCOUNT.has(name);
   // v2 quer z.object (o formato "shape" solto é obsoleto); as ferramentas continuam declarando o shape
-  const inputSchema = z.object(EXEMPT.has(name) ? shape : { ...shape,
-    detail: z.enum(['compact', 'full']).optional().describe('Resposta compacta (padrão, com result_id para ler o resto) ou completa.') });
+  const inputSchema = z.object({ ...(EXEMPT.has(name) ? shape : { ...shape,
+    detail: z.enum(['compact', 'full']).optional().describe('Resposta compacta (padrão, com result_id para ler o resto) ou completa.') }),
+  ...(needsAccount && !('account' in shape) ? { account: ACCOUNT_ARG } : {}) });
   return register(name, { ...def, inputSchema }, async (a = {}, extra) => {
-    let args;
+    let args, account = null;
     try {
       args = resolveArgs(a);
       if (args._mailbox_from_handle && hasMailbox && args.mailbox == null) args.mailbox = args._mailbox_from_handle;
       delete args._mailbox_from_handle;
+      if (needsAccount) account = resolveAccount({ explicit: args.account, fromHandle: args._account_from_handle });
+      delete args._account_from_handle;
+      if (needsAccount) delete args.account;
     } catch (e) { return { ...text(`Erro: ${e.message}`), isError: true }; }
+    // o resto da chamada (a ponte, os apelidos, o corpus) enxerga a conta pelo contexto
+    return withAccount(account, () => runTool(name, args, extra, handler));
+  });
+};
+async function runTool(name, args, extra, handler) {
+  {
     const res = await handler(args, extra);
     if (res?.isError || res?.content?.[0]?.type !== 'text') return res;
     let data;
@@ -209,8 +227,8 @@ server.registerTool = (name, def, handler) => {
     const short = SUMMARIZE[name] ? SUMMARIZE[name](data) : compact(data, BUDGET);
     return text({ result_id: rid, mudancas_desde_ultima: diff, ...(isObj(short) ? short : { data: short }),
       _completo: `resposta compacta (${Math.round(size / 1000)} mil caracteres no completo): outlook_result {result_id:"${rid}", path, where, fields, format:"table"} ou detail:"full"` });
-  });
-};
+  }
+}
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 
 async function run(method, params, timeoutMs) {
@@ -224,12 +242,17 @@ const mailbox = z.string().email().optional()
 server.registerTool('outlook_status', {
   title: 'Status da conexão',
   description: 'Mostra se o Outlook Web está acessível (pela extensão ou, no modo navegador, pelo navegador do MCP), a conta em uso e a versão. Use primeiro quando algo falhar.',
-  inputSchema: {}, annotations: RO,
-}, async () => {
+  inputSchema: { account: ACCOUNT_ARG }, annotations: RO,
+}, async (a = {}) => {
   const st = await bridge.request('__bridge_status').catch((e) => ({ error: e.message }));
+  // com contas cadastradas, sem `account` só lista o estado delas (não abre navegador só para olhar); com `account`, confere essa
+  let account = null;
+  if (a.account) { try { account = resolveAccount({ explicit: a.account }); } catch (e) { return { ...text(`Erro: ${e.message}`), isError: true }; } }
   let outlook = null;
-  if (st.extension_connected || st.hub_connected || st.navegador) outlook = await bridge.request('status', {}, 15000).catch((e) => ({ error: e.message }));
-  return text({ server_version: VERSION, ...st, outlook });
+  if (st.extension_connected || st.hub_connected || st.navegador || (account && st.contas)) {
+    outlook = await withAccount(account, () => bridge.request('status', {}, 15000)).catch((e) => ({ error: e.message }));
+  }
+  return text({ server_version: VERSION, ...st, ...(account ? { conta: account } : {}), outlook });
 });
 
 server.registerTool('outlook_login', {
