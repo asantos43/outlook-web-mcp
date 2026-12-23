@@ -8,7 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DIR } from './config.js';
+import { accountDir, currentAccount } from './accounts.js';
 import { checkValues, loadRoutine, mergeValues, missingMessage, modelExists, placeholders, render, MAX_RENDERED } from './routine-text.js';
 
 const SCRIPT = fileURLToPath(new URL('../../tools/rotina.ps1', import.meta.url));
@@ -28,11 +28,14 @@ const runScript = (args) => new Promise((resolve, reject) => {
   });
 });
 
-export function createRoutines({ dir = join(DIR, 'rotinas'), templates = TEMPLATES, run = runScript, platform = process.platform } = {}) {
+export function createRoutines({ dir: dirOpt, templates = TEMPLATES, run: runRaw = runScript, platform = process.platform } = {}) {
+  // as rotinas são de cada conta (accounts.js): pasta, tarefa do Windows e log de envios próprios. Sem contas, as de sempre.
+  const D = () => dirOpt ?? join(accountDir(), 'rotinas');
+  const run = (args) => runRaw(currentAccount() ? [...args, '-Conta', currentAccount()] : args);
   const pending = new Map();   // token -> { key, state, expires }
-  const file = (name, ext) => join(dir, `${name}.${ext}`);
+  const file = (name, ext) => join(D(), `${name}.${ext}`);
   const read = (path) => (existsSync(path) ? readFileSync(path, 'utf8').replace(/^\uFEFF/, '') : null);
-  const load = (name, over = {}) => loadRoutine(name, { dir, templates, ...over });
+  const load = (name, over = {}) => loadRoutine(name, { dir: D(), templates, ...over });
   // a rotina com o texto e os valores como ficariam: erro se faltar valor ou ficar grande demais
   const finish = (name, over, patch) => {
     const L = load(name, over);
@@ -49,7 +52,7 @@ export function createRoutines({ dir = join(DIR, 'rotinas'), templates = TEMPLAT
     const next = { ...cur, ...patch };
     if (!next.modelo) delete next.modelo;
     if (!Object.keys(next.parametros || {}).length) delete next.parametros;
-    mkdirSync(dir, { recursive: true });
+    mkdirSync(D(), { recursive: true });
     writeFileSync(file(name, 'json'), JSON.stringify(next, null, 2), 'utf8');
   };
   const listParams = (text, values) => placeholders(text).map((p) => ({ nome: p.nome, valor: values[p.nome], padrao: p.padrao }));
@@ -57,7 +60,8 @@ export function createRoutines({ dir = join(DIR, 'rotinas'), templates = TEMPLAT
   const destination = (name) => {
     try { return (JSON.parse(read(file(name, 'json'))).para || '').split(',').join(', ') || 'a sua própria conta'; } catch { return 'a sua própria conta'; }
   };
-  const tasks = async () => JSON.parse((await run(['-Estado'])) || '[]');
+  // as tarefas do Windows de todas as contas vêm juntas; cada conta enxerga só as suas
+  const tasks = async () => JSON.parse((await run(['-Estado'])) || '[]').filter((t) => (t.conta || null) === (currentAccount() || null));
 
   // entradas do log: "=== data | saída N | ok|FALHOU[ | sem enviar]" seguidas do que o agente escreveu
   const entries = (name) => String(read(file(name, 'log')) || '').split(/^=== /m).slice(1).map((block) => {
@@ -106,14 +110,14 @@ export function createRoutines({ dir = join(DIR, 'rotinas'), templates = TEMPLAT
     return null;
   };
 
-  const write = (name, text) => { mkdirSync(dir, { recursive: true }); writeFileSync(file(name, 'md'), text, 'utf8'); };
+  const write = (name, text) => { mkdirSync(D(), { recursive: true }); writeFileSync(file(name, 'md'), text, 'utf8'); };
   const when = (days, hour) => `${days.join(', ')} às ${hour}`;
 
   return async function routines(a) {
     if (platform !== 'win32') throw new Error('as rotinas agendadas usam o Agendador de Tarefas do Windows');
     const list = await tasks();
     if (a.acao === 'listar') {
-      const all = [...new Set([...list.map((t) => t.nome), ...names(dir)])].filter((n) => NAME.test(n));
+      const all = [...new Set([...list.map((t) => t.nome), ...names(D())])].filter((n) => NAME.test(n));
       return { rotinas: all.map((n) => describe(n, list)), modelos_prontos: names(templates).filter((n) => !all.includes(n)) };
     }
     const name = a.nome;
@@ -122,7 +126,7 @@ export function createRoutines({ dir = join(DIR, 'rotinas'), templates = TEMPLAT
     if (a.dias && (!a.dias.length || a.dias.some((d) => !DAYS.includes(d)))) throw new Error(`dias: ${DAYS.join(', ')}`);
     if (a.texto != null && (!a.texto.trim() || a.texto.length > MAX_TEXT)) throw new Error(`texto vazio ou acima de ${MAX_TEXT} caracteres`);
     if (a.parametros) checkValues(Object.fromEntries(Object.entries(a.parametros).filter(([, v]) => v !== null)));
-    if (a.modelo != null && !modelExists(a.modelo, { dir, templates })) throw new Error(`modelo desconhecido: "${a.modelo}" (acao=listar mostra os modelos prontos e as rotinas)`);
+    if (a.modelo != null && !modelExists(a.modelo, { dir: D(), templates })) throw new Error(`modelo desconhecido: "${a.modelo}" (acao=listar mostra os modelos prontos e as rotinas)`);
     const task = list.find((t) => t.nome === name);
     const now = load(name);
     const text = now.text;

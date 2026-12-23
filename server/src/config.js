@@ -31,6 +31,11 @@ function save(cfg) {
   mkdirSync(DIR, { recursive: true });
   writeFileSync(FILE, JSON.stringify(cfg, null, 2), { mode: 0o600 });
 }
+// grava a lista de contas (accounts.js valida); o resto do config.json fica como está
+export function setAccounts(contas) {
+  loadConfig();
+  save({ ...JSON.parse(readFileSync(FILE, 'utf8')), contas });
+}
 export function setMode(modo) {
   if (!MODES.includes(modo)) throw new Error(`modo desconhecido: ${modo} (use ${MODES.join(' ou ')})`);
   loadConfig();

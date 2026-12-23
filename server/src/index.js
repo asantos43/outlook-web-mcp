@@ -35,7 +35,7 @@ import { headerRisk, onlyEncryptedRisk, relaxEncryptedRisk, senderTrust } from '
 import { archiveMail, restoreMail } from './mailarchive.js';
 import { mailboxUsage, walkIndex } from './usage.js';
 import { resolveArgs, shortenIds, toHandle, fromHandle } from './handles.js';
-import { accountDir, currentAccount, listAccounts, resolveAccount, withAccount } from './accounts.js';
+import { KINDS, accountDir, addAccount, currentAccount, describeAccounts, listAccounts, removeAccount, resolveAccount, withAccount } from './accounts.js';
 import { saveResult, loadResult, previousResult, diffResults, queryResult, listResults, compact, asTable } from './results.js';
 import { CachingBridge, syncCorpus, corpusQuery, corpusStats, corpusClear } from './corpus.js';
 import { explainMessage, saveFixture, checkFixtures, listFixtures, fixturesDir } from './analyze.js';
@@ -49,6 +49,7 @@ import { appendEvent, createWatcher, loadConfig as loadWatch, saveConfig as save
 import { ACOES, pluginActions } from './plugintool.js';
 import { listEvents, getEvent, findFree, createEvent, updateEvent, deleteEvent, respondEvent } from './calendar.js';
 import { appendFileSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 
 const VERSION = '0.30.0';
 if (process.argv.includes('--version')) { console.log(VERSION); process.exit(0); }
@@ -174,8 +175,8 @@ const ANALYSIS = new Set(['outlook_find_bills', 'outlook_scan_threats', 'outlook
 const SUMMARIZE = {};                   // tool -> (data) => versão compacta específica
 // Ferramentas que não falam com uma conta (arquivos locais, estado global): não pedem `account`. Todas as outras o aceitam
 // e, havendo mais de uma conta cadastrada, exigem (não existe conta principal; ver accounts.js).
-// (avisos, plugins, marcas e espera de avisos são por conta: pedem `account`)
-const NO_ACCOUNT = new Set(['outlook_status', 'outlook_routines', 'outlook_read_attachment', 'outlook_result', 'outlook_result_diff',
+// (avisos, plugins, marcas, espera de avisos e rotinas são por conta: pedem `account`)
+const NO_ACCOUNT = new Set(['outlook_status', 'outlook_accounts', 'outlook_read_attachment', 'outlook_result', 'outlook_result_diff',
   'outlook_check_files', 'outlook_fixture', 'outlook_eml_to_pdf']);
 const ACCOUNT_ARG = z.string().optional()
   .describe('Conta Microsoft (id cadastrado). Obrigatória quando há mais de uma conta, a menos que o apelido #n do e-mail já diga qual. Veja outlook_status.');
@@ -254,6 +255,52 @@ server.registerTool('outlook_status', {
     outlook = await withAccount(account, () => bridge.request('status', {}, 15000)).catch((e) => ({ error: e.message }));
   }
   return text({ server_version: VERSION, ...st, ...(account ? { conta: account } : {}), outlook });
+});
+
+const pendingAccounts = new Map();   // confirm_token -> { key, expires }
+server.registerTool('outlook_accounts', {
+  title: 'Contas Microsoft',
+  description: [
+    'Várias contas Microsoft (corporativas ou pessoais) no mesmo servidor, todas com o mesmo suporte: não existe conta principal.',
+    'acao=listar (padrão): as contas cadastradas e se já entraram. adicionar (id, tipo corp|pessoal) e remover (id) mudam só o cadastro e pedem prévia + OK do usuário (confirm_token).',
+    'Depois de adicionar, o usuário entra com outlook_login account=<id> (ele digita a senha na janela). Com duas ou mais contas, toda ferramenta pede account.',
+    'Remover não apaga os dados nem o login da conta, que ficam no disco. O vigia e as rotinas de uma conta nova começam depois de reiniciar a sessão do agente.',
+  ].join(' '),
+  inputSchema: { acao: z.enum(['listar', 'adicionar', 'remover']).optional(), id: z.string().max(40).optional(), tipo: z.enum(KINDS).optional(), confirm_token: z.string().optional() },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+}, async (a) => {
+  try {
+    const acao = a.acao || 'listar';
+    if (acao === 'listar') {
+      const contas = describeAccounts();
+      return text({ contas, fixada_nesta_sessao: process.env.OUTLOOK_WEB_MCP_ACCOUNT || undefined,
+        dica: contas.length ? undefined : 'Nenhuma conta cadastrada: o servidor usa a conta única de sempre. Para várias contas, acao=adicionar.' });
+    }
+    if (!a.id) throw new Error('informe id');
+    if (acao === 'adicionar' && listAccounts().some((c) => c.id === a.id)) throw new Error(`a conta "${a.id}" já está cadastrada`);
+    if (acao === 'remover' && !listAccounts().some((c) => c.id === a.id)) throw new Error(`a conta "${a.id}" não está cadastrada`);
+    const key = JSON.stringify([acao, a.id, a.tipo || 'corp']);
+    for (const [t, p] of pendingAccounts) if (p.expires < Date.now()) pendingAccounts.delete(t);
+    if (!a.confirm_token) {
+      const token = `c_${randomBytes(6).toString('hex')}`;
+      pendingAccounts.set(token, { key, expires: Date.now() + 10 * 60000 });
+      const antes = listAccounts().length;
+      return text({ confirm_needed: true, acao: acao === 'adicionar' ? 'cadastrar conta' : 'tirar conta do cadastro', id: a.id, ...(acao === 'adicionar' ? { tipo: a.tipo || 'corp' } : {}),
+        confirm_token: token,
+        aviso: acao === 'adicionar'
+          ? (antes === 0 ? 'Ao cadastrar a primeira conta, o que já existe na pasta de dados (login, assinaturas, avisos, rotinas) não vira dela sozinho: veja tools/migrar-conta.mjs.'
+            : 'Com mais de uma conta, toda chamada precisa dizer a conta (account); rotinas e avisos antigos sem conta deixam de funcionar até migrar (tools/migrar-conta.mjs).')
+          : 'Só o cadastro é removido; a pasta de dados e o login da conta continuam no disco.',
+        next: 'MOSTRE ao usuário e só aplique com o OK explícito dele: chame de novo com os mesmos parâmetros e o confirm_token.' });
+    }
+    const p = pendingAccounts.get(a.confirm_token);
+    if (!p) throw new Error('confirm_token inválido ou vencido: peça uma nova prévia');
+    pendingAccounts.delete(a.confirm_token);
+    if (p.key !== key) throw new Error('o pedido mudou desde a prévia: peça uma nova');
+    if (acao === 'adicionar') { const c = addAccount({ id: a.id, tipo: a.tipo }); return text({ adicionada: c.id, tipo: c.tipo, proximo_passo: `o usuário entra com outlook_login account=${c.id}` }); }
+    removeAccount(a.id);
+    return text({ removida: a.id, contas: describeAccounts() });
+  } catch (e) { return { ...text(`Erro: ${e.message}`), isError: true }; }
 });
 
 server.registerTool('outlook_login', {

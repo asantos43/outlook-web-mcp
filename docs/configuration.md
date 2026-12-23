@@ -50,7 +50,13 @@ Register them in `config.json` (the `contas` list):
 * A call that mixes handles from different accounts is refused.
 * `OUTLOOK_WEB_MCP_ACCOUNT=<id>` pins a session to one account: the others are refused. Unattended routines use it to see
   only their own account.
-* Each account keeps its own local mail copy (`accounts/<id>/corpus`). Several accounts only work in browser mode.
+* Each account keeps its own state in `accounts/<id>/`: browser sign-in, undo journal, sent log, signatures, marks, local mail copy, alerts
+  (settings, numbering, lock, events), backup and routines. Several accounts only work in browser mode.
+* `outlook_accounts` lists, adds and removes accounts (preview and your OK first); the user signs in with `outlook_login account=<id>`.
+* Alerts: one watcher per account; each alert says its account. Wait for alerts once per account (`outlook_wait_events account=<id>`).
+* Routines: one set per account (`outlook_routines account=<id>`); each runs pinned to its account and sends to that account's own address.
+* Moving an existing single-account setup: `node tools/migrar-conta.mjs --id work` shows what would move; add `--aplicar` (agent sessions closed)
+  to move it into `accounts/work/`, register the account, keep the old `#n` handles and recreate the scheduled routines under that account.
 * Personal accounts use the same Outlook calls as work accounts. Group mailboxes do not exist there (`outlook_list_mailboxes`
   reports that in `groups_error`).
 

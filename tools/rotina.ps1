@@ -26,6 +26,7 @@ param(
   [switch]$Remover,
   [switch]$SemEnviar,
   [string]$Para,
+  [ValidatePattern('^[a-z0-9][a-z0-9_-]{0,31}$')][string]$Conta,   # conta Microsoft (id cadastrado em config.json); sem ela, o modo de uma conta só
   [string]$Modelo = 'sonnet'
 )
 $ErrorActionPreference = 'Stop'
@@ -35,10 +36,11 @@ try { [Console]::OutputEncoding = $utf8 } catch { }
 
 $base = Split-Path -Parent $PSScriptRoot
 $data = if ($env:OUTLOOK_WEB_MCP_HOME) { $env:OUTLOOK_WEB_MCP_HOME } else { Join-Path $env:USERPROFILE '.outlook-web-mcp' }
-$dir = Join-Path $data 'rotinas'
+$accData = if ($Conta) { Join-Path (Join-Path $data 'accounts') $Conta } else { $data }     # estado da conta
+$dir = Join-Path $accData 'rotinas'
 $paths = Join-Path $dir "$Nome.json"
 $log = Join-Path $dir "$Nome.log"
-$task = "OutlookWebMCP $Nome"
+$task = if ($Conta) { "OutlookWebMCP $Nome@$Conta" } else { "OutlookWebMCP $Nome" }
 $index = Join-Path $base 'server\src\index.js'
 
 $week = [ordered]@{ seg = 'Monday'; ter = 'Tuesday'; qua = 'Wednesday'; qui = 'Thursday'; sex = 'Friday'; sab = 'Saturday'; dom = 'Sunday' }
@@ -48,8 +50,12 @@ if ($Estado) {
   $list = foreach ($t in @(Get-ScheduledTask -TaskName 'OutlookWebMCP *' -ErrorAction SilentlyContinue)) {
     $next = ($t | Get-ScheduledTaskInfo).NextRunTime
     $tr = $t.Triggers[0]
+    $full = $t.TaskName.Substring('OutlookWebMCP '.Length)
+    $acc = $null
+    if ($full -match '^(.+)@([a-z0-9][a-z0-9_-]*)$') { $full = $Matches[1]; $acc = $Matches[2] }
     [ordered]@{
-      nome = $t.TaskName.Substring('OutlookWebMCP '.Length)
+      nome = $full
+      conta = $acc
       estado = "$($t.State)"
       hora = ([string]$tr.StartBoundary).Substring(11, 5)
       dias = @($week.Keys | Where-Object { $tr.DaysOfWeek -band $bit[$_] })
@@ -105,7 +111,7 @@ if ($Registrar) {
   if ($saved.modelo) { $meta.modelo = $saved.modelo }                 # modelo e parametros são do servidor: ficam como estão
   if ($saved.parametros) { $meta.parametros = $saved.parametros }
   $meta | ConvertTo-Json -Depth 4 | Set-Content $paths -Encoding UTF8
-  $arg = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Nome $Nome"
+  $arg = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Nome $Nome$(if ($Conta) { " -Conta $Conta" })"
   $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument $arg -WorkingDirectory $dir
   $days = foreach ($d in ($Dias -split '[,\s]+' | Where-Object { $_ })) {
     if (-not $week.Contains($d.ToLower())) { throw "dia desconhecido: $d (use seg,ter,qua,qui,sex,sab,dom)" }
@@ -123,7 +129,7 @@ if ($Registrar) {
 }
 
 if ($EmSegundoPlano) {     # relança escondido e volta já: a execução continua mesmo se quem chamou fechar
-  $again = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Nome $Nome -Modelo $Modelo"
+  $again = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Nome $Nome -Modelo $Modelo$(if ($Conta) { " -Conta $Conta" })"
   if ($SemEnviar) { $again += ' -SemEnviar' }
   Start-Process powershell.exe -WindowStyle Hidden -ArgumentList $again
   return
@@ -140,6 +146,7 @@ $allowed = ($tools | ForEach-Object { "mcp__outlook-web__$_" }) -join ','
 
 $mcp = Join-Path $dir "$Nome$(if ($SemEnviar) { '.teste' }).mcp.json"     # um teste não mexe na configuração do envio
 $serverEnv = @{ OUTLOOK_WEB_MCP_NO_CHORES = '1'; OUTLOOK_WEB_MCP_TOOLS = ($tools -join ',') }
+if ($Conta) { $serverEnv.OUTLOOK_WEB_MCP_ACCOUNT = $Conta }     # a sessão da rotina só enxerga a própria conta
 if ($to) { $serverEnv.OUTLOOK_WEB_MCP_REPORT_TO = $to }
 $server = @{ command = $node; args = @($index); env = $serverEnv }
 [IO.File]::WriteAllText($mcp, (@{ mcpServers = @{ 'outlook-web' = $server } } | ConvertTo-Json -Depth 6), $utf8)
@@ -147,7 +154,7 @@ $server = @{ command = $node; args = @($index); env = $serverEnv }
 $prompt = "Agora: $((Get-Date).ToString('dddd, dd/MM/yyyy HH:mm', [Globalization.CultureInfo]'pt-BR')).`n`n" + (Get-RoutineText)
 if ($SemEnviar) { $prompt += "`n`nTESTE: não há ferramenta de envio. Em vez de enviar, escreva o relatório completo na resposta." }
 
-$sentLog = Join-Path $data 'sent.jsonl'
+$sentLog = Join-Path $accData 'sent.jsonl'
 $before = if (Test-Path $sentLog) { @(Get-Content $sentLog).Count } else { 0 }
 $running = Join-Path $dir "$Nome.rodando"
 [IO.File]::WriteAllText($running, $(if ($SemEnviar) { 'teste' } else { 'envio' }), $utf8)
@@ -170,7 +177,7 @@ Remove-Item $running -Force -ErrorAction SilentlyContinue
 
 if (-not $ok) {
   # avisa pela fila de avisos do MCP: o agente aberto conta ao usuário
-  $js = "const w = await import(process.argv[1]); w.appendEvent({ type: 'sistema', titulo: 'A rotina agendada ' + process.argv[2] + ' não entregou o relatório', linhas: ['Veja o log: ' + process.argv[3]] });"
-  & $node --input-type=module -e $js ([Uri](Join-Path $base 'server\src\watch.js')).AbsoluteUri $Nome $log | Out-Null
+  $js = "const w = await import(process.argv[1]); const a = await import(process.argv[4]); a.withAccount(process.argv[5] || null, () => w.appendEvent({ type: 'sistema', titulo: 'A rotina agendada ' + process.argv[2] + ' não entregou o relatório', linhas: ['Veja o log: ' + process.argv[3]] }));"
+  & $node --input-type=module -e $js ([Uri](Join-Path $base 'server\src\watch.js')).AbsoluteUri $Nome $log ([Uri](Join-Path $base 'server\src\accounts.js')).AbsoluteUri "$Conta" | Out-Null
   exit 1
 }

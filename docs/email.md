@@ -24,6 +24,7 @@ Whole conversations and their status are on the [open-items report page](open-it
 |---|---|
 | `outlook_status` | Mode, connection and Outlook session status. |
 | `outlook_login` | Browser mode: opens the sign-in window if needed (it closes by itself); if access already works, it just says which account. |
+| `outlook_accounts` | Several Microsoft accounts (work and personal) in one server: list them, add or remove one (preview + your OK). See [configuration](configuration.md#several-accounts). With two or more accounts every tool takes `account`. |
 | `outlook_list_mailboxes` | Your mailbox and your Microsoft 365 groups. |
 | `outlook_list_folders` | Folders with path, id, total, unread and a system flag. |
 | `outlook_find_people` | A person's address from their name: Outlook contacts and directory; if nothing, whoever has written to you or to your groups. |

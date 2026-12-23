@@ -3,12 +3,18 @@
 Newest first. "Validated live" means tested against the real Outlook on the web, not only the simulated test suite.
 
 ## Unreleased: several Microsoft accounts (work and personal), no main account
-* Accounts are registered in `config.json` (`contas`); each has its own browser profile and its own local mail copy.
-  Every tool that talks to a mailbox takes `account`; with two or more accounts it is required (or implied by the email's
-  `#n` handle, or by `OUTLOOK_WEB_MCP_ACCOUNT` for a pinned session). See [configuration](docs/configuration.md#several-accounts).
-* Personal accounts (Outlook.com) work with the same page scripts: the token hook now accepts the `MSAuth1.0` scheme
-  and `outlook.live.com` is an Outlook host. Tried live (read only): status, folders, search, calendar.
-* Not done yet: per-account state for undo, signatures, sent log, alerts, routines and backup; writes on a personal account.
+* Accounts are registered in `config.json` (`contas`) or with the new `outlook_accounts` tool (preview + your OK); each has its own browser
+  profile and its own state folder (`accounts/<id>/`). Every tool that talks to a mailbox takes `account`; with two or more
+  accounts it is required (or implied by the email's `#n` handle, or by `OUTLOOK_WEB_MCP_ACCOUNT` for a pinned session). Nothing is
+  ever sent to "the first" account. With no accounts registered everything works as before. See [configuration](docs/configuration.md#several-accounts).
+* Per account: undo journal, sent and deleted logs, signatures, marks and suppliers, local mail copy, backup, alerts (settings,
+  numbering, lock, events; each alert names its account), plugin memory, and scheduled routines (`rotina.ps1 -Conta`, pinned to
+  the account and sending to its own address). The alerts hook reads every account's folder.
+* `#n` handles remember their account; a call mixing handles from two accounts is refused.
+* Personal accounts (Outlook.com) use the same page scripts: the token hook accepts the `MSAuth1.0` scheme and `outlook.live.com`
+  is an Outlook host. Tried live read-only: status, folders, search, calendar. Writes on a personal account are not tried yet.
+* `node tools/migrar-conta.mjs --id <conta>` moves an existing single-account setup into an account (dry run by default).
+* Several accounts only work in browser mode.
 
 ## 0.30.0 (2026-12-10): manage signatures in the MCP
 * The MCP is where a signature is kept and changed; Outlook gets a copy when it changes.

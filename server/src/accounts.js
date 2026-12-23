@@ -5,9 +5,9 @@
 // A conta da chamada viaja num AsyncLocalStorage: o código das ferramentas não precisa repassá-la; a ponte e os módulos
 // de estado a leem de `currentAccount()`.
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { DIR, loadConfig } from './config.js';
+import { DIR, loadConfig, setAccounts } from './config.js';
 
 const base = () => process.env.OUTLOOK_WEB_MCP_HOME || DIR;
 // Endereço em que o navegador do MCP abre o Outlook, por tipo de conta.
@@ -71,4 +71,24 @@ export function accountDir(id = currentAccount()) {
   const dir = join(base(), 'accounts', id);
   mkdirSync(dir, { recursive: true });
   return dir;
+}
+
+// ---- cadastro (outlook_accounts): só o id e o tipo; a pasta do perfil é a padrão (um perfil personalizado se escreve em config.json à mão)
+const rows = () => (loadConfig().contas || []).map((c) => ({ id: c.id, tipo: c.tipo || 'corp', ...(c.perfil ? { perfil: c.perfil } : {}) }));
+export function describeAccounts() {
+  return listAccounts().map((c) => ({ id: c.id, tipo: c.tipo, entrou: existsSync(c.perfil), perfil: c.perfil, pasta_de_dados: join(base(), 'accounts', c.id) }));
+}
+export function addAccount({ id, tipo = 'corp' }) {
+  if (!isValidId(id)) throw new Error('id inválido: use letras minúsculas, números, "-" e "_" (até 32, começando por letra ou número)');
+  if (!KINDS.includes(tipo)) throw new Error(`tipo desconhecido: ${tipo} (use ${KINDS.join(' ou ')})`);
+  const cur = rows();
+  if (cur.some((c) => c.id === id)) throw new Error(`a conta "${id}" já está cadastrada`);
+  setAccounts([...cur, { id, tipo }]);
+  return listAccounts().find((c) => c.id === id);
+}
+// tira só do cadastro: a pasta de dados e o login da conta ficam no disco (apague à mão se quiser)
+export function removeAccount(id) {
+  const cur = rows();
+  if (!cur.some((c) => c.id === id)) throw new Error(`a conta "${id}" não está cadastrada`);
+  setAccounts(cur.filter((c) => c.id !== id));
 }

@@ -159,6 +159,71 @@ await t('vigia por conta: configuração, estado e eventos separados; cada aviso
   assert.ok(!existsSync(join(home, 'watch.lock')));
 });
 
+await t('rotinas por conta: pasta própria, -Conta no script, e cada conta só enxerga as suas tarefas', async () => {
+  const { createRoutines } = await import('../src/routines.js');
+  const { mkdirSync: mk, writeFileSync: wf, existsSync: ex } = await import('node:fs');
+  const tpl = join(home, 'modelos'); mk(tpl, { recursive: true }); wf(join(tpl, 'resumo-diario.md'), 'texto pronto');
+  const tasks = [], calls = [];
+  const run = async (args) => {
+    if (args[0] === '-Estado') return JSON.stringify(tasks);
+    calls.push(args);
+    const get = (flag) => args[args.indexOf(flag) + 1];
+    if (args.includes('-Registrar')) tasks.push({ nome: get('-Nome'), conta: get('-Conta') || null, estado: 'Ready', hora: get('-Hora'), dias: get('-Dias').split(','), proxima: '2026-12-09 18:00' });
+    return '';
+  };
+  const r = createRoutines({ templates: tpl, run, platform: 'win32' });
+  const apply = async (a) => { const p = await r(a); assert.ok(p.confirm_needed); return r({ ...a, confirm_token: p.confirm_token }); };
+  await withAccount('work', () => apply({ acao: 'criar', nome: 'resumo-diario' }));
+  assert.deepEqual(calls.at(-1), ['-Nome', 'resumo-diario', '-Registrar', '-Hora', '18:00', '-Dias', 'seg,ter,qua,qui,sex', '-SoParaMim', '-Conta', 'work']);
+  assert.ok(ex(join(home, 'accounts', 'work', 'rotinas', 'resumo-diario.json')), 'o que a rotina grava fica na pasta da conta');
+  // outra conta pode ter uma rotina com o mesmo nome; não vê a da primeira
+  const lh = await withAccount('home', () => r({ acao: 'listar' }));
+  assert.deepEqual(lh.rotinas, []);
+  await withAccount('home', () => apply({ acao: 'criar', nome: 'resumo-diario' }));
+  assert.equal(calls.at(-1).at(-1), 'home');
+  const lw = await withAccount('work', () => r({ acao: 'listar' }));
+  assert.deepEqual(lw.rotinas.map((x) => x.nome), ['resumo-diario']);
+  assert.equal(lw.rotinas[0].agendada.hora, '18:00');
+  // pausar na conta certa: o script recebe a conta
+  await withAccount('home', () => apply({ acao: 'pausar', nome: 'resumo-diario' }));
+  assert.deepEqual(calls.at(-1), ['-Nome', 'resumo-diario', '-Pausar', '-Conta', 'home']);
+  // modo antigo (sem conta): não vê as tarefas das contas e não manda -Conta
+  const l0 = await r({ acao: 'listar' });
+  assert.deepEqual(l0.rotinas, []);
+});
+
+await t('migração: move o que era da conta única para accounts/<id>, cadastra, passa os apelidos e não sobrescreve nada', async () => {
+  const { planMigration, applyMigration } = await import('../src/migrate.js');
+  const { mkdirSync: mk, writeFileSync: wf, readFileSync: rd, existsSync: ex, mkdtempSync: mt } = await import('node:fs');
+  const h = mt(join(tmpdir(), 'owm-migr-'));
+  wf(join(h, 'config.json'), JSON.stringify({ port: 1, token: 'x'.repeat(40), contas: [] }));
+  wf(join(h, 'journal.jsonl'), '{"n":1}\n'); wf(join(h, 'signatures.json'), '{}'); wf(join(h, 'watch.json'), '{"enabled":true}');
+  mk(join(h, 'edge-profile', 'Default'), { recursive: true }); wf(join(h, 'edge-profile', 'Default', 'Cookies'), 'c');
+  mk(join(h, 'rotinas'), { recursive: true }); wf(join(h, 'rotinas', 'resumo-diario.md'), 'texto');
+  mk(join(h, 'results'), { recursive: true }); wf(join(h, 'results', 'R1.json'), '{}');
+  wf(join(h, 'handles.json'), JSON.stringify({ next: 3, items: [null, ['A'.repeat(60), null], ['B'.repeat(60), 'grupo@orion.example'], ['C'.repeat(60), null, 'home']] }));
+  const p = planMigration(h, 'work');
+  assert.deepEqual(p.mover.sort(), ['edge-profile', 'journal.jsonl', 'rotinas', 'signatures.json', 'watch.json']);
+  assert.deepEqual(p.problemas, []);
+  assert.throws(() => planMigration(h, 'Ruim Id'), /id inválido/);
+  // conflito: não sobrescreve
+  mk(join(h, 'accounts', 'work'), { recursive: true }); wf(join(h, 'accounts', 'work', 'journal.jsonl'), 'ja existia');
+  assert.throws(() => applyMigration(h, 'work'), /nada será sobrescrito/);
+  assert.equal(rd(join(h, 'journal.jsonl'), 'utf8'), '{"n":1}\n', 'nada foi movido');
+  wf(join(h, 'accounts', 'work', 'journal.jsonl'), ''); (await import('node:fs')).rmSync(join(h, 'accounts', 'work', 'journal.jsonl'));
+  const r = applyMigration(h, 'work', 'corp');
+  assert.equal(r.apelidos_atualizados, 2);
+  assert.ok(ex(join(h, 'accounts', 'work', 'edge-profile', 'Default', 'Cookies')) && ex(join(h, 'accounts', 'work', 'rotinas', 'resumo-diario.md')));
+  assert.ok(!ex(join(h, 'journal.jsonl')) && !ex(join(h, 'edge-profile')));
+  assert.ok(ex(join(h, 'results', 'R1.json')), 'resultados ficam onde estão');
+  const cfg = JSON.parse(rd(join(h, 'config.json'), 'utf8'));
+  assert.deepEqual(cfg.contas, [{ id: 'work', tipo: 'corp' }]); assert.equal(cfg.port, 1);
+  const hs = JSON.parse(rd(join(h, 'handles.json'), 'utf8'));
+  assert.deepEqual(hs.items.slice(1).map((x) => [x[1], x[2]]), [[null, 'work'], ['grupo@orion.example', 'work'], [null, 'home']], 'os já ligados a uma conta não mudam');
+  // repetir não faz nada e não quebra
+  assert.deepEqual(planMigration(h, 'work').mover, []);
+});
+
 await hub.stop();
 assert.ok(made.every((d) => d.stopped), 'parar a ponte para todos os navegadores');
 
@@ -176,8 +241,8 @@ await t('ferramentas: `account` aparece onde há conta e não nas ferramentas lo
   const c = await mcp();
   const tools = (await c.listTools()).tools;
   const has = (n) => 'account' in (tools.find((x) => x.name === n).inputSchema.properties || {});
-  for (const nome of ['outlook_search', 'outlook_get_message', 'outlook_create_draft', 'outlook_send_draft', 'outlook_login', 'outlook_sync', 'outlook_watch', 'outlook_wait_events', 'outlook_events', 'outlook_plugins', 'outlook_mark']) assert.ok(has(nome), `${nome} deveria aceitar account`);
-  for (const nome of ['outlook_result', 'outlook_check_files', 'outlook_read_attachment', 'outlook_routines']) assert.ok(!has(nome), `${nome} não deveria pedir account`);
+  for (const nome of ['outlook_search', 'outlook_get_message', 'outlook_create_draft', 'outlook_send_draft', 'outlook_login', 'outlook_sync', 'outlook_watch', 'outlook_wait_events', 'outlook_events', 'outlook_plugins', 'outlook_mark', 'outlook_routines']) assert.ok(has(nome), `${nome} deveria aceitar account`);
+  for (const nome of ['outlook_result', 'outlook_check_files', 'outlook_read_attachment', 'outlook_accounts']) assert.ok(!has(nome), `${nome} não deveria pedir account`);
   assert.ok(has('outlook_status'), 'o status aceita account (opcional)');
   await c.close();
 });
@@ -205,6 +270,40 @@ await t('sessão fixada (rotina): só a própria conta; a escolha é implícita 
   assert.match(ok.text, /só funcionam no modo navegador/, 'chegou à ponte sem precisar de account');
   const outra = await call(c, 'outlook_search', { account: 'work' });
   assert.ok(outra.err); assert.match(outra.text, /só pode usar a conta "home"/);
+  await c.close();
+});
+
+await t('outlook_accounts: listar; adicionar e remover pedem prévia + token e só mudam o cadastro', async () => {
+  const c = await mcp();
+  const l = JSON.parse((await call(c, 'outlook_accounts')).text);
+  assert.deepEqual(l.contas.map((x) => [x.id, x.tipo, x.entrou]), [['work', 'corp', false], ['home', 'pessoal', false]]);
+  // adicionar: prévia, nada gravado; token de outro pedido não vale
+  const p = JSON.parse((await call(c, 'outlook_accounts', { acao: 'adicionar', id: 'extra', tipo: 'pessoal' })).text);
+  assert.ok(p.confirm_needed && p.confirm_token);
+  assert.equal(JSON.parse(readFileSync(cfgFile, 'utf8')).contas.length, 2);
+  const errado = await call(c, 'outlook_accounts', { acao: 'adicionar', id: 'outra', tipo: 'pessoal', confirm_token: p.confirm_token });
+  assert.ok(errado.err); assert.match(errado.text, /mudou desde a prévia/);
+  const again = await call(c, 'outlook_accounts', { acao: 'adicionar', id: 'extra', tipo: 'pessoal', confirm_token: p.confirm_token });
+  assert.ok(again.err); assert.match(again.text, /inválido ou vencido/, 'o token de um pedido recusado fica queimado');
+  const p1 = JSON.parse((await call(c, 'outlook_accounts', { acao: 'adicionar', id: 'extra', tipo: 'pessoal' })).text);
+  const ok = JSON.parse((await call(c, 'outlook_accounts', { acao: 'adicionar', id: 'extra', tipo: 'pessoal', confirm_token: p1.confirm_token })).text);
+  assert.equal(ok.adicionada, 'extra'); assert.match(ok.proximo_passo, /outlook_login account=extra/);
+  assert.deepEqual(JSON.parse(readFileSync(cfgFile, 'utf8')).contas.map((x) => x.id), ['work', 'home', 'extra']);
+  assert.ok(JSON.parse(readFileSync(cfgFile, 'utf8')).token, 'o resto do config.json fica como está');
+  // repetida e id inválido são recusados; token usado não vale de novo
+  assert.match((await call(c, 'outlook_accounts', { acao: 'adicionar', id: 'extra' })).text, /já está cadastrada/);
+  const ruim = await call(c, 'outlook_accounts', { acao: 'adicionar', id: 'Ruim Id' });
+  assert.ok(ruim.err === false, 'a prévia aceita o pedido');
+  const pr = JSON.parse(ruim.text);
+  const ap = await call(c, 'outlook_accounts', { acao: 'adicionar', id: 'Ruim Id', confirm_token: pr.confirm_token });
+  assert.ok(ap.err); assert.match(ap.text, /id inválido/);
+  // remover
+  const r = JSON.parse((await call(c, 'outlook_accounts', { acao: 'remover', id: 'extra' })).text);
+  assert.match(r.aviso, /pasta de dados/);
+  const rr = JSON.parse((await call(c, 'outlook_accounts', { acao: 'remover', id: 'extra', confirm_token: r.confirm_token })).text);
+  assert.equal(rr.removida, 'extra');
+  assert.deepEqual(JSON.parse(readFileSync(cfgFile, 'utf8')).contas.map((x) => x.id), ['work', 'home']);
+  assert.match((await call(c, 'outlook_accounts', { acao: 'remover', id: 'nada' })).text, /não está cadastrada/);
   await c.close();
 });
 
